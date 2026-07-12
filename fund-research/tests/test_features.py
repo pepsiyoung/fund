@@ -1,0 +1,28 @@
+from __future__ import annotations
+
+import pandas as pd
+
+from fund_pipeline.features import calculate_weekly_features
+
+
+def test_weekly_features_confirm_a_sustained_breakout() -> None:
+    dates = pd.date_range("2023-01-02", periods=620, freq="B")
+    values = pd.Series(range(len(dates)), dtype=float).map(lambda value: 1.0025**value)
+    nav = pd.DataFrame({"nav_date": dates, "adjusted_nav": values})
+
+    result = calculate_weekly_features(nav, "test-version")
+
+    assert len(result) > 100
+    assert result.iloc[-1]["trend_state"] in {"CONFIRMED", "HOLDING"}
+    assert result.iloc[-1]["return_13w"] > 0
+    assert result.iloc[-1]["rule_version"] == "weekly-state-v0.1"
+
+
+def test_weekly_features_marks_short_history_outside() -> None:
+    dates = pd.date_range("2026-01-02", periods=80, freq="B")
+    nav = pd.DataFrame({"nav_date": dates, "adjusted_nav": 1.0})
+
+    result = calculate_weekly_features(nav, "test-version")
+
+    assert set(result["trend_state"]) == {"OUTSIDE"}
+    assert result.iloc[-1]["state_reason"] == "周频历史不足 52 周"

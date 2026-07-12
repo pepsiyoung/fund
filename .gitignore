@@ -1,0 +1,82 @@
+# ---------------------------------------------------------------------------
+# 通用 / 操作系统
+# ---------------------------------------------------------------------------
+.DS_Store
+*.local
+
+# 日志
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# 编辑器 / IDE
+.idea
+*.iws
+*.iml
+*.ipr
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ---------------------------------------------------------------------------
+# fund-backend (Java / Spring Boot / Maven)
+# ---------------------------------------------------------------------------
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# ---------------------------------------------------------------------------
+# fund-frontend (Vue 3 / Vite / Node)
+# ---------------------------------------------------------------------------
+node_modules
+dist
+dist-ssr
+coverage
+*.tsbuildinfo
+.eslintcache
+
+# Cypress
+/cypress/videos/
+/cypress/screenshots/
+
+# Vitest
+__screenshots__/
+
+# Vite
+*.timestamp-*-*.mjs
+
+# ---------------------------------------------------------------------------
+# fund-research (Python)
+# ---------------------------------------------------------------------------
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc

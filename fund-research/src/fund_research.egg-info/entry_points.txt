@@ -1,0 +1,2 @@
+[console_scripts]
+fund-pipeline = fund_pipeline.cli:main

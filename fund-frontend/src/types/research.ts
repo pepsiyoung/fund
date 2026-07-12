@@ -1,0 +1,44 @@
+export type TrendState =
+  | 'OUTSIDE'
+  | 'PREPARING'
+  | 'CONFIRMED'
+  | 'HOLDING'
+  | 'COOLING'
+  | 'EXITED'
+  | 'EVENT_EXIT'
+
+export interface DatasetStatus {
+  status: string
+  dataThrough: string | null
+  dataVersion: string | null
+  message: string | null
+  updatedAt: string | null
+}
+
+export interface DashboardSummary {
+  asOf: string | null
+  universeCount: number
+  eligibleCount: number
+  activeCandidateCount: number
+  stateCounts: Record<TrendState, number>
+  dataset: DatasetStatus
+}
+
+export interface FundCandidate {
+  fundCode: string
+  name: string
+  category: string
+  fundManager: string | null
+  weekDate: string
+  state: TrendState
+  stateReason: string
+  adjustedNav: number
+  return4w: number | null
+  return13w: number | null
+  return26w: number | null
+  return52w: number | null
+  currentDrawdown: number | null
+  distance52wHigh: number | null
+  researchScore: number | null
+  ruleVersion: string
+}

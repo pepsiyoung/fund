@@ -1,0 +1,161 @@
+package cn.pepsiyoung.fund.research.service;
+
+import cn.pepsiyoung.fund.research.api.DashboardSummaryResponse;
+import cn.pepsiyoung.fund.research.api.DatasetStatusResponse;
+import cn.pepsiyoung.fund.research.api.FundCandidateResponse;
+import cn.pepsiyoung.fund.research.api.FundDetailResponse;
+import cn.pepsiyoung.fund.research.api.FundSnapshotResponse;
+import cn.pepsiyoung.fund.research.domain.FundEntity;
+import cn.pepsiyoung.fund.research.domain.FundWeeklySnapshot;
+import cn.pepsiyoung.fund.research.domain.ResearchDatasetStatus;
+import cn.pepsiyoung.fund.research.domain.TrendState;
+import cn.pepsiyoung.fund.research.repository.FundEntityRepository;
+import cn.pepsiyoung.fund.research.repository.FundWeeklySnapshotRepository;
+import cn.pepsiyoung.fund.research.repository.ResearchDatasetStatusRepository;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+public class ResearchQueryService {
+
+  private static final short DATASET_STATUS_ID = 1;
+  private static final List<TrendState> DEFAULT_CANDIDATE_STATES = List.of(
+      TrendState.CONFIRMED,
+      TrendState.HOLDING,
+      TrendState.PREPARING,
+      TrendState.COOLING
+  );
+
+  private final FundEntityRepository fundEntityRepository;
+  private final FundWeeklySnapshotRepository snapshotRepository;
+  private final ResearchDatasetStatusRepository datasetStatusRepository;
+
+  public ResearchQueryService(
+      FundEntityRepository fundEntityRepository,
+      FundWeeklySnapshotRepository snapshotRepository,
+      ResearchDatasetStatusRepository datasetStatusRepository
+  ) {
+    this.fundEntityRepository = fundEntityRepository;
+    this.snapshotRepository = snapshotRepository;
+    this.datasetStatusRepository = datasetStatusRepository;
+  }
+
+  public DashboardSummaryResponse getDashboardSummary() {
+    ResearchDatasetStatus status = getDatasetStatus();
+    Map<String, Long> stateCounts = new java.util.LinkedHashMap<>();
+    for (TrendState state : TrendState.values()) {
+      stateCounts.put(state.name(), snapshotRepository.countByLatestTrueAndTrendState(state));
+    }
+
+    long activeCandidateCount = DEFAULT_CANDIDATE_STATES.stream()
+        .mapToLong(state -> stateCounts.getOrDefault(state.name(), 0L))
+        .sum();
+
+    return new DashboardSummaryResponse(
+        status.getDataThrough(),
+        status.getFundCount(),
+        status.getEligibleCount(),
+        activeCandidateCount,
+        stateCounts,
+        toDatasetResponse(status)
+    );
+  }
+
+  public List<FundCandidateResponse> getCandidates(List<TrendState> requestedStates, int limit) {
+    List<TrendState> states = requestedStates == null || requestedStates.isEmpty()
+        ? DEFAULT_CANDIDATE_STATES
+        : new ArrayList<>(requestedStates);
+
+    return snapshotRepository
+        .findByLatestTrueAndTrendStateInOrderByResearchScoreDesc(
+            states,
+            PageRequest.of(0, Math.min(Math.max(limit, 1), 100))
+        )
+        .stream()
+        .map(this::toCandidateResponse)
+        .toList();
+  }
+
+  public FundDetailResponse getFundDetail(String fundCode) {
+    FundEntity fund = fundEntityRepository.findByFundCode(fundCode)
+        .orElseThrow(() -> new FundNotFoundException(fundCode));
+
+    List<FundSnapshotResponse> snapshots = snapshotRepository
+        .findTop104ByFundIdOrderByWeekDateDesc(fund.getId())
+        .reversed()
+        .stream()
+        .map(this::toSnapshotResponse)
+        .toList();
+
+    return new FundDetailResponse(
+        fund.getFundCode(),
+        fund.getName(),
+        fund.getCategory(),
+        fund.getPrimaryShareCode(),
+        fund.getInceptionDate(),
+        fund.getFundManager(),
+        fund.getLifecycleStatus(),
+        snapshots
+    );
+  }
+
+  private ResearchDatasetStatus getDatasetStatus() {
+    return datasetStatusRepository.findById(DATASET_STATUS_ID)
+        .orElseThrow(() -> new IllegalStateException("研究数据状态尚未初始化"));
+  }
+
+  private DatasetStatusResponse toDatasetResponse(ResearchDatasetStatus status) {
+    return new DatasetStatusResponse(
+        status.getStatus(),
+        status.getDataThrough(),
+        status.getDataVersion(),
+        status.getMessage(),
+        status.getUpdatedAt()
+    );
+  }
+
+  private FundCandidateResponse toCandidateResponse(FundWeeklySnapshot snapshot) {
+    FundEntity fund = snapshot.getFund();
+    return new FundCandidateResponse(
+        fund.getFundCode(),
+        fund.getName(),
+        fund.getCategory(),
+        fund.getFundManager(),
+        snapshot.getWeekDate(),
+        snapshot.getTrendState(),
+        snapshot.getStateReason(),
+        snapshot.getAdjustedNav(),
+        snapshot.getReturn4w(),
+        snapshot.getReturn13w(),
+        snapshot.getReturn26w(),
+        snapshot.getReturn52w(),
+        snapshot.getCurrentDrawdown(),
+        snapshot.getDistance52wHigh(),
+        snapshot.getResearchScore(),
+        snapshot.getRuleVersion()
+    );
+  }
+
+  private FundSnapshotResponse toSnapshotResponse(FundWeeklySnapshot snapshot) {
+    return new FundSnapshotResponse(
+        snapshot.getWeekDate(),
+        snapshot.getAdjustedNav(),
+        snapshot.getReturn4w(),
+        snapshot.getReturn13w(),
+        snapshot.getReturn26w(),
+        snapshot.getReturn52w(),
+        snapshot.getCurrentDrawdown(),
+        snapshot.getDistance52wHigh(),
+        snapshot.getMa13w(),
+        snapshot.getMa26w(),
+        snapshot.getMa52w(),
+        snapshot.getTrendState(),
+        snapshot.getStateReason()
+    );
+  }
+}

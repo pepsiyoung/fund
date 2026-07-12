@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+import argparse
+import json
+
+from fund_pipeline.config import Settings
+from fund_pipeline.providers import AkShareFundProvider
+from fund_pipeline.repository import FundRepository
+from fund_pipeline.service import FundPipeline
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="基金主升趋势数据管道")
+    parser.add_argument("--request-interval", type=float, default=0.35)
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    master = subparsers.add_parser("sync-master", help="同步基金主数据和份额")
+    master.add_argument(
+        "--categories", nargs="+", default=["股票型", "混合型", "指数型"]
+    )
+    master.add_argument("--limit", type=int, default=20)
+
+    nav = subparsers.add_parser("sync-nav", help="同步主份额历史净值")
+    nav.add_argument("--limit", type=int, default=5)
+
+    weekly = subparsers.add_parser("build-weekly", help="生成周频特征和状态")
+    weekly.add_argument("--limit", type=int)
+
+    run = subparsers.add_parser("run", help="依次执行主数据、净值和周频状态")
+    run.add_argument("--master-limit", type=int, default=20)
+    run.add_argument("--nav-limit", type=int, default=5)
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+    settings = Settings.from_env()
+    provider = AkShareFundProvider(request_interval=args.request_interval)
+    pipeline = FundPipeline(provider, FundRepository(settings))
+
+    if args.command == "sync-master":
+        result = pipeline.sync_master(args.categories, args.limit)
+    elif args.command == "sync-nav":
+        result = pipeline.sync_nav(args.limit)
+    elif args.command == "build-weekly":
+        result = pipeline.build_weekly(args.limit)
+    else:
+        result = {
+            "master": pipeline.sync_master(
+                ["股票型", "混合型", "指数型"], args.master_limit
+            ),
+            "nav": pipeline.sync_nav(args.nav_limit),
+        }
+        result["weekly"] = pipeline.build_weekly(args.nav_limit)
+
+    print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+
+
+if __name__ == "__main__":
+    main()
