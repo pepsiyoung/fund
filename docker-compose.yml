@@ -1,54 +1,60 @@
 services:
   postgres:
-    image: postgres:16.2
-    container_name: postgres
+    image: postgres:16.2-alpine
     environment:
       POSTGRES_USER: example_user
       POSTGRES_PASSWORD: example_password
-      POSTGRES_DB: iot_device_monitoring
+      POSTGRES_DB: fund
     ports:
       - "5432:5432"
     volumes:
-      - iot_device_monitoring_postgres_data:/var/lib/postgresql/data
-
-  # dynamodb-local:
-  #   command: "-jar DynamoDBLocal.jar -sharedDb -dbPath ./data"
-  #   image: "amazon/dynamodb-local:latest"
-  #   container_name: dynamodb-local
-  #   ports:
-  #     - "8000:8000"
-  #   volumes:
-  #     - "./docker/dynamodb:/home/dynamodblocal/data"
-  #   working_dir: /home/dynamodblocal
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U example_user -d fund"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
 
   redis:
-    image: redis:latest
-    container_name: redis
+    image: redis:7-alpine
     ports:
       - "6381:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
-  # kafka:
-  #   image: docker.io/bitnami/kafka:3.5
-  #   container_name: kafka
-  #   ports:
-  #     - "9092:9092"
-  #   volumes:
-  #     - "kafka_data:/bitnami"
-  #   environment:
-  #     # KRaft settings
-  #     - KAFKA_CFG_NODE_ID=0
-  #     - KAFKA_CFG_PROCESS_ROLES=controller,broker
-  #     - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=0@localhost:9093
-  #     # Listeners
-  #     - KAFKA_CFG_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
-  #     - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://localhost:9092
-  #     - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
-  #     - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
-  #     - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+  fund-backend:
+    build:
+      context: ./fund-backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/fund
+      DB_USERNAME: example_user
+      DB_PASSWORD: example_password
+      APP_CORS_ALLOWED_ORIGIN: http://localhost:5173
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  fund-frontend:
+    build:
+      context: ./fund-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - fund-backend
+    restart: unless-stopped
+
 volumes:
-  iot_device_monitoring_postgres_data:
+  postgres_data:
   redis_data:
-  kafka_data:
-    driver: local
