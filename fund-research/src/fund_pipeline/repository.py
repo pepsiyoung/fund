@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date
+import json
 from typing import Any
 
 import pandas as pd
@@ -149,6 +150,142 @@ class FundRepository:
                 ).scalars()
             )
 
+    def funds_for_metadata(self, limit: int) -> list[str]:
+        return self.primary_shares(limit)
+
+    def upsert_metadata(self, metadata: dict[str, Any], provider: str) -> None:
+        inception = metadata.get("inception_date")
+        if inception is not None and not pd.isna(inception):
+            inception = pd.Timestamp(inception).date()
+        else:
+            inception = None
+        with self.engine.begin() as connection:
+            connection.execute(
+                text(
+                    """
+                    UPDATE fund_entity
+                    SET inception_date = COALESCE(:inception_date, inception_date),
+                        fund_manager = :fund_manager,
+                        fund_company = :fund_company,
+                        latest_scale_cny = :latest_scale_cny,
+                        scale_as_of = CURRENT_DATE,
+                        benchmark = :benchmark,
+                        current_subscription_status = :subscription_status,
+                        current_redemption_status = :redemption_status,
+                        metadata_source = :provider,
+                        metadata_observed_at = CURRENT_TIMESTAMP,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE fund_code = :fund_code
+                    """
+                ),
+                {
+                    **metadata,
+                    "inception_date": inception,
+                    "provider": provider,
+                },
+            )
+
+    def load_eligibility_inputs(self) -> pd.DataFrame:
+        return pd.read_sql(
+            text(
+                """
+                SELECT f.id AS fund_id,
+                       f.fund_code,
+                       f.category,
+                       f.lifecycle_status,
+                       f.inception_date,
+                       f.fund_manager,
+                       f.latest_scale_cny,
+                       latest_nav.nav_date AS latest_nav_date,
+                       COALESCE(latest_nav.subscription_status,
+                                f.current_subscription_status) AS subscription_status,
+                       COALESCE(latest_nav.redemption_status,
+                                f.current_redemption_status) AS redemption_status,
+                       COALESCE(coverage.observed_weeks_52, 0) AS observed_weeks_52
+                FROM fund_entity f
+                LEFT JOIN fund_share_class s ON s.share_code = f.primary_share_code
+                LEFT JOIN LATERAL (
+                    SELECT n.nav_date, n.subscription_status, n.redemption_status
+                    FROM fund_nav_daily n
+                    WHERE n.share_id = s.id
+                    ORDER BY n.nav_date DESC
+                    LIMIT 1
+                ) latest_nav ON TRUE
+                LEFT JOIN LATERAL (
+                    SELECT COUNT(DISTINCT date_trunc('week', n.nav_date)) AS observed_weeks_52
+                    FROM fund_nav_daily n
+                    WHERE n.share_id = s.id
+                      AND n.nav_date > CURRENT_DATE - INTERVAL '52 weeks'
+                ) coverage ON TRUE
+                ORDER BY f.fund_code
+                """
+            ),
+            self.engine,
+            parse_dates=["inception_date", "latest_nav_date"],
+        )
+
+    def save_eligibility(self, evaluations: list[dict[str, Any]], data_version: str) -> None:
+        if not evaluations:
+            return
+        records = []
+        for evaluation in evaluations:
+            record = dict(evaluation)
+            record["reasons"] = json.dumps(record["reasons"], ensure_ascii=False)
+            record["data_version"] = data_version
+            records.append(record)
+        with self.engine.begin() as connection:
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO research_eligibility_snapshot(
+                        fund_id, evaluation_date, eligible, status, reasons,
+                        fund_age_weeks, latest_nav_date, observed_weeks_52,
+                        latest_scale_cny, subscription_status, redemption_status,
+                        rule_version, data_version
+                    ) VALUES (
+                        :fund_id, :evaluation_date, :eligible, :status, CAST(:reasons AS JSONB),
+                        :fund_age_weeks, :latest_nav_date, :observed_weeks_52,
+                        :latest_scale_cny, :subscription_status, :redemption_status,
+                        :rule_version, :data_version
+                    )
+                    ON CONFLICT (fund_id, evaluation_date, rule_version) DO UPDATE SET
+                        eligible = EXCLUDED.eligible,
+                        status = EXCLUDED.status,
+                        reasons = EXCLUDED.reasons,
+                        fund_age_weeks = EXCLUDED.fund_age_weeks,
+                        latest_nav_date = EXCLUDED.latest_nav_date,
+                        observed_weeks_52 = EXCLUDED.observed_weeks_52,
+                        latest_scale_cny = EXCLUDED.latest_scale_cny,
+                        subscription_status = EXCLUDED.subscription_status,
+                        redemption_status = EXCLUDED.redemption_status,
+                        data_version = EXCLUDED.data_version,
+                        generated_at = CURRENT_TIMESTAMP
+                    """
+                ),
+                records,
+            )
+            connection.execute(
+                text(
+                    """
+                    UPDATE fund_entity f
+                    SET current_eligible = e.eligible,
+                        eligibility_status = e.status,
+                        eligibility_reason = e.reason_text,
+                        eligibility_checked_at = CURRENT_TIMESTAMP,
+                        current_subscription_status = e.subscription_status,
+                        current_redemption_status = e.redemption_status,
+                        updated_at = CURRENT_TIMESTAMP
+                    FROM (VALUES
+                        (:fund_id, :eligible, :status, :reason_text,
+                         :subscription_status, :redemption_status)
+                    ) AS e(fund_id, eligible, status, reason_text,
+                           subscription_status, redemption_status)
+                    WHERE f.id = e.fund_id
+                    """
+                ),
+                evaluations,
+            )
+
     def upsert_nav(self, nav: pd.DataFrame, provider: str) -> int:
         if nav.empty:
             return 0
@@ -211,6 +348,7 @@ class FundRepository:
                 SELECT id, fund_code, primary_share_code
                 FROM fund_entity
                 WHERE lifecycle_status = 'ACTIVE'
+                  AND current_eligible = TRUE
                 ORDER BY fund_code
                 {limit_clause}
             )
@@ -308,9 +446,7 @@ class FundRepository:
                         ),
                         data_version = :data_version,
                         fund_count = (SELECT COUNT(*) FROM fund_entity),
-                        eligible_count = (
-                            SELECT COUNT(*) FROM fund_weekly_snapshot WHERE is_latest = TRUE
-                        ),
+                        eligible_count = (SELECT COUNT(*) FROM fund_entity WHERE current_eligible),
                         message = CASE WHEN EXISTS (
                             SELECT 1 FROM fund_weekly_snapshot WHERE is_latest = TRUE
                         ) THEN '基金周频研究快照已生成' ELSE '等待导入足够的历史净值' END,

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import date
 
 from fund_pipeline.config import Settings
 from fund_pipeline.providers import AkShareFundProvider
@@ -23,12 +24,19 @@ def build_parser() -> argparse.ArgumentParser:
     nav = subparsers.add_parser("sync-nav", help="同步主份额历史净值")
     nav.add_argument("--limit", type=int, default=5)
 
+    metadata = subparsers.add_parser("sync-metadata", help="同步成立日、规模和基金经理")
+    metadata.add_argument("--limit", type=int, default=20)
+
+    universe = subparsers.add_parser("evaluate-universe", help="执行研究样本池准入规则")
+    universe.add_argument("--date", type=date.fromisoformat)
+
     weekly = subparsers.add_parser("build-weekly", help="生成周频特征和状态")
     weekly.add_argument("--limit", type=int)
 
     run = subparsers.add_parser("run", help="依次执行主数据、净值和周频状态")
     run.add_argument("--master-limit", type=int, default=20)
     run.add_argument("--nav-limit", type=int, default=5)
+    run.add_argument("--metadata-limit", type=int, default=20)
     return parser
 
 
@@ -42,6 +50,10 @@ def main() -> None:
         result = pipeline.sync_master(args.categories, args.limit)
     elif args.command == "sync-nav":
         result = pipeline.sync_nav(args.limit)
+    elif args.command == "sync-metadata":
+        result = pipeline.sync_metadata(args.limit)
+    elif args.command == "evaluate-universe":
+        result = pipeline.evaluate_universe(args.date)
     elif args.command == "build-weekly":
         result = pipeline.build_weekly(args.limit)
     else:
@@ -49,8 +61,10 @@ def main() -> None:
             "master": pipeline.sync_master(
                 ["股票型", "混合型", "指数型"], args.master_limit
             ),
+            "metadata": pipeline.sync_metadata(args.metadata_limit),
             "nav": pipeline.sync_nav(args.nav_limit),
         }
+        result["universe"] = pipeline.evaluate_universe()
         result["weekly"] = pipeline.build_weekly(args.nav_limit)
 
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))

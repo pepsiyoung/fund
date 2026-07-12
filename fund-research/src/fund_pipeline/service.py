@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import traceback
 from datetime import date
 
 import pandas as pd
@@ -10,6 +9,7 @@ from fund_pipeline.features import (
     make_data_version,
     snapshot_records,
 )
+from fund_pipeline.eligibility import evaluate_fund
 from fund_pipeline.normalize import enrich_share_groups
 from fund_pipeline.providers.base import FundDataProvider
 from fund_pipeline.repository import FundRepository
@@ -82,6 +82,53 @@ class FundPipeline:
             "rows": row_count,
             "run_id": run_id,
             "errors": errors,
+        }
+
+    def sync_metadata(self, limit: int) -> dict:
+        codes = self.repository.funds_for_metadata(limit)
+        run_id = self.repository.create_import_run(
+            self.provider.name, "METADATA", len(codes)
+        )
+        success = 0
+        errors: list[str] = []
+        for code in codes:
+            try:
+                metadata = self.provider.fetch_metadata(code)
+                self.repository.upsert_metadata(metadata, self.provider.name)
+                success += 1
+            except Exception as error:  # noqa: BLE001 - continue bounded batch
+                errors.append(f"{code}: {error}")
+        self.repository.finish_import_run(
+            run_id,
+            success,
+            len(errors),
+            error_message="\n".join(errors) if errors else None,
+        )
+        return {
+            "funds": len(codes),
+            "success": success,
+            "failure": len(errors),
+            "run_id": run_id,
+            "errors": errors,
+        }
+
+    def evaluate_universe(self, evaluation_date: date | None = None) -> dict:
+        as_of = evaluation_date or date.today()
+        inputs = self.repository.load_eligibility_inputs()
+        evaluations = [
+            evaluate_fund(row, as_of) for row in inputs.to_dict("records")
+        ]
+        data_version = f"eligibility-{as_of.isoformat()}"
+        self.repository.save_eligibility(evaluations, data_version)
+        counts: dict[str, int] = {}
+        for evaluation in evaluations:
+            status = evaluation["status"]
+            counts[status] = counts.get(status, 0) + 1
+        return {
+            "funds": len(evaluations),
+            "counts": counts,
+            "rule_version": evaluations[0]["rule_version"] if evaluations else None,
+            "data_version": data_version,
         }
 
     def build_weekly(self, fund_limit: int | None = None) -> dict:

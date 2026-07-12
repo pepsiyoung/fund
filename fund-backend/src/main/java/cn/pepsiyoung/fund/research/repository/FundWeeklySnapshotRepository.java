@@ -11,9 +11,9 @@ public interface FundWeeklySnapshotRepository extends JpaRepository<FundWeeklySn
 
   long countByLatestTrue();
 
-  long countByLatestTrueAndTrendState(TrendState trendState);
+  long countByLatestTrueAndFundCurrentEligibleTrueAndTrendState(TrendState trendState);
 
-  List<FundWeeklySnapshot> findByLatestTrueAndTrendStateInOrderByResearchScoreDesc(
+  List<FundWeeklySnapshot> findByLatestTrueAndFundCurrentEligibleTrueAndTrendStateInOrderByResearchScoreDesc(
       Collection<TrendState> states,
       Pageable pageable
   );

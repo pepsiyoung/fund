@@ -42,3 +42,18 @@ export interface FundCandidate {
   researchScore: number | null
   ruleVersion: string
 }
+
+export interface FundUniverseItem {
+  fundCode: string
+  name: string
+  category: string
+  inceptionDate: string | null
+  fundManager: string | null
+  fundCompany: string | null
+  latestScaleCny: number | null
+  subscriptionStatus: string | null
+  redemptionStatus: string | null
+  eligible: boolean
+  eligibilityStatus: 'ELIGIBLE' | 'REJECTED' | 'INSUFFICIENT_DATA'
+  eligibilityReason: string | null
+}

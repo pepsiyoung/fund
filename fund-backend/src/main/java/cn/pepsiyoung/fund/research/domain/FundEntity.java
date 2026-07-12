@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "fund_entity")
@@ -41,6 +42,27 @@ public class FundEntity {
   @Enumerated(EnumType.STRING)
   @Column(name = "lifecycle_status", nullable = false, length = 24)
   private FundLifecycleStatus lifecycleStatus;
+
+  @Column(name = "fund_company", length = 160)
+  private String fundCompany;
+
+  @Column(name = "latest_scale_cny", precision = 20, scale = 2)
+  private BigDecimal latestScaleCny;
+
+  @Column(name = "current_subscription_status", length = 40)
+  private String currentSubscriptionStatus;
+
+  @Column(name = "current_redemption_status", length = 40)
+  private String currentRedemptionStatus;
+
+  @Column(name = "current_eligible", nullable = false)
+  private boolean currentEligible;
+
+  @Column(name = "eligibility_status", nullable = false, length = 24)
+  private String eligibilityStatus;
+
+  @Column(name = "eligibility_reason", length = 1000)
+  private String eligibilityReason;
 
   @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
   private OffsetDateTime createdAt;
@@ -81,5 +103,33 @@ public class FundEntity {
 
   public FundLifecycleStatus getLifecycleStatus() {
     return lifecycleStatus;
+  }
+
+  public String getFundCompany() {
+    return fundCompany;
+  }
+
+  public BigDecimal getLatestScaleCny() {
+    return latestScaleCny;
+  }
+
+  public String getCurrentSubscriptionStatus() {
+    return currentSubscriptionStatus;
+  }
+
+  public String getCurrentRedemptionStatus() {
+    return currentRedemptionStatus;
+  }
+
+  public boolean isCurrentEligible() {
+    return currentEligible;
+  }
+
+  public String getEligibilityStatus() {
+    return eligibilityStatus;
+  }
+
+  public String getEligibilityReason() {
+    return eligibilityReason;
   }
 }

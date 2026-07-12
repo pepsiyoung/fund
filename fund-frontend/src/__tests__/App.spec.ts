@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import TDesign from 'tdesign-vue-next'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import App from '../App.vue'
+import { routes } from '../router'
 
 const dashboard = {
   asOf: null,
@@ -34,12 +36,92 @@ describe('App', () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(JSON.stringify(dashboard), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
 
-    const wrapper = mount(App, { global: { plugins: [TDesign] } })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/')
+    await router.isReady()
+    const wrapper = mount(App, { global: { plugins: [TDesign, router] } })
     await flushPromises()
 
     expect(wrapper.text()).toContain('基金主升趋势研究')
     expect(wrapper.text()).toContain('研究数据尚未导入')
     expect(wrapper.text()).toContain('暂无候选数据')
+    expect(wrapper.find('.research-meta-bar').exists()).toBe(true)
+    expect(wrapper.find('.side-column').exists()).toBe(false)
+    expect(wrapper.find('.candidate-card-full').exists()).toBe(true)
+    const tooltipContents = wrapper
+      .findAllComponents({ name: 'TTooltip' })
+      .map((tooltip) => String(tooltip.props('content') || ''))
+    expect(tooltipContents).toContain(
+      '绝对收益、均线结构和高位突破同步成立，进入重点研究阶段。',
+    )
+    expect(tooltipContents).toContain('短期趋势转弱，暂停新增关注，等待趋势恢复或进一步退出。')
+  })
+
+  it('switches to the candidate workbench after router navigation', async () => {
+    const candidate = {
+      fundCode: '005825',
+      name: '申万菱信智能驱动股票',
+      category: 'EQUITY',
+      fundManager: '卜忠林',
+      weekDate: '2026-07-10',
+      state: 'CONFIRMED',
+      stateReason: '趋势确认',
+      adjustedNav: 12.4,
+      return4w: 0.2,
+      return13w: 0.8,
+      return26w: 1.1,
+      return52w: 2.7,
+      currentDrawdown: -0.01,
+      distance52wHigh: -0.01,
+      researchScore: 99.4,
+      ruleVersion: 'weekly-state-v0.1',
+    }
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...dashboard,
+            activeCandidateCount: 1,
+            stateCounts: { ...dashboard.stateCounts, CONFIRMED: 1 },
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify([candidate]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/')
+    await router.isReady()
+    const wrapper = mount(App, { global: { plugins: [TDesign, router] } })
+    await flushPromises()
+
+    await router.push({ name: 'candidates' })
+    await flushPromises()
+
+    expect(wrapper.find('h1').text()).toBe('主升候选池')
+    expect(router.currentRoute.value.path).toBe('/candidates')
+    expect(wrapper.text()).toContain('WEEKLY CANDIDATE WORKBENCH')
+    expect(wrapper.text()).toContain('申万菱信智能驱动股票')
+    expect(wrapper.text()).toContain('筛选结果')
+  })
+
+  it('supports opening the candidate route directly', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(dashboard), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/candidates')
+    await router.isReady()
+
+    const wrapper = mount(App, { global: { plugins: [TDesign, router] } })
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('candidates')
+    expect(wrapper.find('h1').text()).toBe('主升候选池')
+    expect(wrapper.text()).toContain('WEEKLY CANDIDATE WORKBENCH')
   })
 })

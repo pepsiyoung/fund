@@ -37,6 +37,11 @@ public class ResearchController {
     return researchQueryService.getCandidates(state, limit);
   }
 
+  @GetMapping("/universe")
+  public List<FundUniverseResponse> universe() {
+    return researchQueryService.getUniverse();
+  }
+
   @GetMapping("/funds/{fundCode}")
   public FundDetailResponse fundDetail(
       @PathVariable

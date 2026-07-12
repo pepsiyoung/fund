@@ -13,3 +13,6 @@ class FundDataProvider(Protocol):
 
     def fetch_nav(self, share_code: str) -> pd.DataFrame:
         """返回规范化的单份额历史日净值。"""
+
+    def fetch_metadata(self, share_code: str) -> dict:
+        """返回基金当前公开基础信息；采集时间由入库层记录。"""

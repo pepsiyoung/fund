@@ -19,6 +19,7 @@ class AkShareFundProvider:
 
     def __init__(self, request_interval: float = 0.35) -> None:
         self.request_interval = max(request_interval, 0.0)
+        self._current_funds_cache: pd.DataFrame | None = None
 
     def list_funds(self, categories: Sequence[str]) -> pd.DataFrame:
         frames: list[pd.DataFrame] = []
@@ -144,6 +145,55 @@ class AkShareFundProvider:
             ]
         ].reset_index(drop=True)
 
+    def fetch_metadata(self, share_code: str) -> dict:
+        raw = self._retry(lambda: ak.fund_individual_basic_info_xq(symbol=share_code))
+        required = {"item", "value"}
+        missing = required.difference(raw.columns)
+        if missing:
+            raise ValueError(f"基金 {share_code} 基础信息缺少字段：{sorted(missing)}")
+        values = {
+            str(row["item"]).strip(): row["value"]
+            for row in raw.to_dict("records")
+        }
+        current = self._current_fund_status(share_code)
+        return {
+            "fund_code": share_code,
+            "inception_date": pd.to_datetime(values.get("成立时间"), errors="coerce"),
+            "latest_scale_cny": _parse_chinese_amount(values.get("最新规模")),
+            "fund_company": _text_or_none(values.get("基金公司")),
+            "fund_manager": _text_or_none(values.get("基金经理")),
+            "benchmark": _text_or_none(values.get("业绩比较基准")),
+            "source_fund_type": _text_or_none(values.get("基金类型")),
+            "subscription_status": current.get("subscription_status"),
+            "redemption_status": current.get("redemption_status"),
+        }
+
+    def _current_fund_status(self, share_code: str) -> dict:
+        if self._current_funds_cache is None:
+            raw = self._retry(ak.fund_open_fund_daily_em)
+            code_column = "基金代码"
+            if code_column not in raw:
+                raise ValueError("开放式基金每日列表缺少基金代码")
+            current = raw.rename(
+                columns={
+                    "基金代码": "share_code",
+                    "申购状态": "subscription_status",
+                    "赎回状态": "redemption_status",
+                }
+            ).copy()
+            current["share_code"] = current["share_code"].astype(str).str.zfill(6)
+            self._current_funds_cache = current
+        matched = self._current_funds_cache[
+            self._current_funds_cache["share_code"] == share_code
+        ]
+        if matched.empty:
+            return {"subscription_status": None, "redemption_status": None}
+        row = matched.iloc[0]
+        return {
+            "subscription_status": _text_or_none(row.get("subscription_status")),
+            "redemption_status": _text_or_none(row.get("redemption_status")),
+        }
+
     @staticmethod
     def _retry(operation, attempts: int = 3):
         last_error: Exception | None = None
@@ -156,3 +206,23 @@ class AkShareFundProvider:
                     time.sleep(1.5 * (attempt + 1))
         assert last_error is not None
         raise last_error
+
+
+def _parse_chinese_amount(value) -> float | None:
+    text = _text_or_none(value)
+    if not text:
+        return None
+    multipliers = {"万": 10_000.0, "亿": 100_000_000.0}
+    for unit, multiplier in multipliers.items():
+        if unit in text:
+            number = pd.to_numeric(text.replace("元", "").split(unit)[0], errors="coerce")
+            return None if pd.isna(number) else round(float(number) * multiplier, 2)
+    number = pd.to_numeric(text.replace("元", ""), errors="coerce")
+    return None if pd.isna(number) else float(number)
+
+
+def _text_or_none(value) -> str | None:
+    if value is None or pd.isna(value):
+        return None
+    text = str(value).strip()
+    return text if text and text not in {"<NA>", "暂无"} else None

@@ -1,0 +1,104 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type { PrimaryTableCol } from 'tdesign-vue-next'
+
+import type { DashboardSummary, FundCandidate, FundUniverseItem, TrendState } from '@/types/research'
+import { formatPercent, stateLabel, stateTheme } from '@/utils/format'
+
+const props = defineProps<{
+  dashboard: DashboardSummary | null
+  candidates: FundCandidate[]
+  universe: FundUniverseItem[]
+}>()
+
+const keyword = ref('')
+const selectedState = ref<'ALL' | TrendState>('ALL')
+const stateOptions: Array<{ label: string; value: 'ALL' | TrendState }> = [
+  { label: '全部状态', value: 'ALL' },
+  { label: '确认', value: 'CONFIRMED' },
+  { label: '持有', value: 'HOLDING' },
+  { label: '蓄势', value: 'PREPARING' },
+  { label: '降温', value: 'COOLING' },
+]
+
+const filteredCandidates = computed(() => {
+  const search = keyword.value.trim().toLowerCase()
+  return props.candidates.filter((fund) => {
+    const matchesState = selectedState.value === 'ALL' || fund.state === selectedState.value
+    const matchesSearch =
+      !search ||
+      fund.name.toLowerCase().includes(search) ||
+      fund.fundCode.toLowerCase().includes(search) ||
+      (fund.fundManager || '').toLowerCase().includes(search)
+    return matchesState && matchesSearch
+  })
+})
+
+const columns: PrimaryTableCol<FundCandidate>[] = [
+  { colKey: 'serial-number', title: '#', width: 56, align: 'center' },
+  { colKey: 'fund', title: '基金', minWidth: 210, fixed: 'left' },
+  { colKey: 'state', title: '当前状态', width: 100, align: 'center' },
+  { colKey: 'researchScore', title: '研究评分', width: 100, align: 'right' },
+  { colKey: 'return4w', title: '4周收益', width: 105, align: 'right' },
+  { colKey: 'return13w', title: '13周收益', width: 105, align: 'right' },
+  { colKey: 'return26w', title: '26周收益', width: 105, align: 'right' },
+  { colKey: 'return52w', title: '52周收益', width: 105, align: 'right' },
+  { colKey: 'currentDrawdown', title: '当前回撤', width: 105, align: 'right' },
+  { colKey: 'distance52wHigh', title: '距52周高点', width: 120, align: 'right' },
+  { colKey: 'fundManager', title: '基金经理', width: 110 },
+  { colKey: 'stateReason', title: '状态依据', minWidth: 300, ellipsis: true },
+]
+
+function resetFilters() {
+  keyword.value = ''
+  selectedState.value = 'ALL'
+}
+</script>
+
+<template>
+  <section class="page-intro candidate-intro">
+    <div>
+      <span class="eyebrow">WEEKLY CANDIDATE WORKBENCH</span>
+      <h2>主升候选池</h2>
+      <p>仅展示已通过样本池准入，并处于蓄势、确认、持有或降温状态的基金。</p>
+    </div>
+    <div class="candidate-intro-stats">
+      <div><span>活跃候选</span><strong>{{ candidates.length }}</strong></div>
+      <div><span>确认 / 持有</span><strong>{{ (dashboard?.stateCounts.CONFIRMED ?? 0) + (dashboard?.stateCounts.HOLDING ?? 0) }}</strong></div>
+      <div><span>规则版本</span><strong>V0.1</strong></div>
+    </div>
+  </section>
+
+  <t-card class="candidate-workbench" :bordered="false">
+    <div class="candidate-toolbar">
+      <div class="candidate-filters">
+        <t-input v-model="keyword" placeholder="搜索基金名称、代码或基金经理" clearable class="candidate-search" />
+        <t-radio-group v-model="selectedState" variant="default-filled">
+          <t-radio-button v-for="option in stateOptions" :key="option.value" :value="option.value">{{ option.label }}</t-radio-button>
+        </t-radio-group>
+      </div>
+      <div class="candidate-result-count">
+        <span>筛选结果</span><strong>{{ filteredCandidates.length }}</strong><span>只</span>
+        <t-button variant="text" theme="primary" @click="resetFilters">重置</t-button>
+      </div>
+    </div>
+
+    <t-table v-if="filteredCandidates.length" row-key="fundCode" :data="filteredCandidates" :columns="columns" :hover="true" :stripe="true" table-layout="auto">
+      <template #fund="{ row }"><div class="fund-cell"><strong>{{ row.name }}</strong><span>{{ row.fundCode }} · {{ row.category }}</span></div></template>
+      <template #state="{ row }"><t-tag :theme="stateTheme(row.state)" variant="light">{{ stateLabel(row.state) }}</t-tag></template>
+      <template #researchScore="{ row }"><strong class="score-value">{{ row.researchScore?.toFixed(1) ?? '—' }}</strong></template>
+      <template #return4w="{ row }">{{ formatPercent(row.return4w) }}</template>
+      <template #return13w="{ row }"><span class="metric-positive">{{ formatPercent(row.return13w) }}</span></template>
+      <template #return26w="{ row }"><span class="metric-positive">{{ formatPercent(row.return26w) }}</span></template>
+      <template #return52w="{ row }">{{ formatPercent(row.return52w) }}</template>
+      <template #currentDrawdown="{ row }"><span class="metric-negative">{{ formatPercent(row.currentDrawdown) }}</span></template>
+      <template #distance52wHigh="{ row }">{{ formatPercent(row.distance52wHigh) }}</template>
+    </t-table>
+
+    <t-empty v-else title="没有符合筛选条件的候选" description="可以清空搜索词或切换状态后重新查看。" class="candidate-filter-empty">
+      <template #action><t-button variant="outline" @click="resetFilters">重置筛选</t-button></template>
+    </t-empty>
+  </t-card>
+
+  <t-alert theme="info" title="候选池不是买入建议" message="候选状态只反映绝对收益趋势与回撤结构；正式研究仍需结合规模、经理变化、持仓集中度和组合暴露。" class="candidate-note" />
+</template>

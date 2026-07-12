@@ -5,6 +5,7 @@ import cn.pepsiyoung.fund.research.api.DatasetStatusResponse;
 import cn.pepsiyoung.fund.research.api.FundCandidateResponse;
 import cn.pepsiyoung.fund.research.api.FundDetailResponse;
 import cn.pepsiyoung.fund.research.api.FundSnapshotResponse;
+import cn.pepsiyoung.fund.research.api.FundUniverseResponse;
 import cn.pepsiyoung.fund.research.domain.FundEntity;
 import cn.pepsiyoung.fund.research.domain.FundWeeklySnapshot;
 import cn.pepsiyoung.fund.research.domain.ResearchDatasetStatus;
@@ -49,7 +50,10 @@ public class ResearchQueryService {
     ResearchDatasetStatus status = getDatasetStatus();
     Map<String, Long> stateCounts = new java.util.LinkedHashMap<>();
     for (TrendState state : TrendState.values()) {
-      stateCounts.put(state.name(), snapshotRepository.countByLatestTrueAndTrendState(state));
+      stateCounts.put(
+          state.name(),
+          snapshotRepository.countByLatestTrueAndFundCurrentEligibleTrueAndTrendState(state)
+      );
     }
 
     long activeCandidateCount = DEFAULT_CANDIDATE_STATES.stream()
@@ -72,12 +76,31 @@ public class ResearchQueryService {
         : new ArrayList<>(requestedStates);
 
     return snapshotRepository
-        .findByLatestTrueAndTrendStateInOrderByResearchScoreDesc(
+        .findByLatestTrueAndFundCurrentEligibleTrueAndTrendStateInOrderByResearchScoreDesc(
             states,
             PageRequest.of(0, Math.min(Math.max(limit, 1), 100))
         )
         .stream()
         .map(this::toCandidateResponse)
+        .toList();
+  }
+
+  public List<FundUniverseResponse> getUniverse() {
+    return fundEntityRepository.findAllByOrderByFundCodeAsc().stream()
+        .map(fund -> new FundUniverseResponse(
+            fund.getFundCode(),
+            fund.getName(),
+            fund.getCategory().name(),
+            fund.getInceptionDate(),
+            fund.getFundManager(),
+            fund.getFundCompany(),
+            fund.getLatestScaleCny(),
+            fund.getCurrentSubscriptionStatus(),
+            fund.getCurrentRedemptionStatus(),
+            fund.isCurrentEligible(),
+            fund.getEligibilityStatus(),
+            fund.getEligibilityReason()
+        ))
         .toList();
   }
 
