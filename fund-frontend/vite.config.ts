@@ -13,6 +13,9 @@ export default defineConfig({
     },
   },
   server: {
+    allowedHosts: [
+      'fund.pepsiyoung.cn'
+    ],
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
