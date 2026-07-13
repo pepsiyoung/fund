@@ -130,4 +130,41 @@ describe('App', () => {
     expect(wrapper.find('h1').text()).toBe('主升候选池')
     expect(wrapper.text()).toContain('WEEKLY CANDIDATE WORKBENCH')
   })
+
+  it('keeps the originating menu selected when opening a fund detail', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(dashboard), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            fundCode: '001105',
+            name: '信澳转型创新股票',
+            category: 'EQUITY',
+            primaryShareCode: '001105',
+            inceptionDate: '2015-04-15',
+            fundManager: '朱然',
+            lifecycleStatus: 'ACTIVE',
+            snapshots: [],
+          }),
+          { status: 200 },
+        ),
+      )
+
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/candidates')
+    await router.isReady()
+    const wrapper = mount(App, { global: { plugins: [TDesign, router] } })
+    await flushPromises()
+
+    expect(wrapper.find('.t-menu__item.t-is-active').text()).toContain('主升候选池')
+
+    await router.push('/funds/001105')
+    await flushPromises()
+
+    expect(wrapper.find('.t-menu__item.t-is-active').text()).toContain('主升候选池')
+  })
 })

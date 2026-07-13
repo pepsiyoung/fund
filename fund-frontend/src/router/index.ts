@@ -20,6 +20,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: '基金研究' },
   },
   {
+    path: '/funds/:fundCode',
+    name: 'fund-detail',
+    component: () => import('@/views/FundDetailView.vue'),
+    meta: { title: '基金详情' },
+  },
+  {
     path: '/episodes',
     name: 'episodes',
     component: () => import('@/views/PlannedView.vue'),
@@ -43,7 +49,7 @@ export const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior: () => ({ top: 0 }),
+  scrollBehavior: (_to, _from, savedPosition) => savedPosition || { top: 0 },
 })
 
 export default router

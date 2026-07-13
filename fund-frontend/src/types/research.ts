@@ -79,3 +79,30 @@ export interface FundRiskAlert {
   alertLevel: 'WATCH' | 'HIGH'
   alertReason: string
 }
+
+export interface FundSnapshot {
+  weekDate: string
+  adjustedNav: number
+  return4w: number | null
+  return13w: number | null
+  return26w: number | null
+  return52w: number | null
+  currentDrawdown: number | null
+  distance52wHigh: number | null
+  ma13w: number | null
+  ma26w: number | null
+  ma52w: number | null
+  state: TrendState
+  stateReason: string
+}
+
+export interface FundDetail {
+  fundCode: string
+  name: string
+  category: string
+  primaryShareCode: string | null
+  inceptionDate: string | null
+  fundManager: string | null
+  lifecycleStatus: string
+  snapshots: FundSnapshot[]
+}

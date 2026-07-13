@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -30,7 +30,7 @@ const stateChanges = ref<FundStateChange[]>([])
 const riskAlerts = ref<FundRiskAlert[]>([])
 const loadError = ref<string | null>(null)
 
-const activeMenu = computed(() => String(route.name || 'dashboard'))
+const activeMenu = ref('funds')
 const pageTitle = computed(() => String(route.meta.title || '基金主升趋势研究'))
 const datasetReady = computed(() => dashboard.value?.dataset.status === 'READY')
 const dataThrough = computed(() => formatDate(dashboard.value?.dataset.dataThrough))
@@ -38,6 +38,14 @@ const dataThrough = computed(() => formatDate(dashboard.value?.dataset.dataThrou
 function navigateTo(name: string) {
   if (name !== route.name) void router.push({ name })
 }
+
+watch(
+  () => route.name,
+  (routeName) => {
+    if (routeName && routeName !== 'fund-detail') activeMenu.value = String(routeName)
+  },
+  { immediate: true },
+)
 
 async function loadResearchData(showSuccess = false) {
   try {

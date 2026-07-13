@@ -188,7 +188,7 @@ function eligibilityLabel(status: FundUniverseItem['eligibilityStatus']) {
         :hover="true"
         table-layout="auto"
       >
-        <template #fund="{ row }"><div class="fund-cell"><strong>{{ row.name }}</strong><span>{{ row.fundCode }} · {{ row.category }}</span></div></template>
+        <template #fund="{ row }"><div class="fund-cell"><router-link class="fund-name-link" :to="{ name: 'fund-detail', params: { fundCode: row.fundCode } }">{{ row.name }}</router-link><span>{{ row.fundCode }} · {{ row.category }}</span></div></template>
         <template #state="{ row }"><t-tag :theme="stateTheme(row.state)" variant="light">{{ stateLabel(row.state) }}</t-tag></template>
         <template #return13w="{ row }"><span class="metric-positive">{{ formatPercent(row.return13w) }}</span></template>
         <template #return26w="{ row }"><span class="metric-positive">{{ formatPercent(row.return26w) }}</span></template>
@@ -209,7 +209,7 @@ function eligibilityLabel(status: FundUniverseItem['eligibilityStatus']) {
       </template>
       <div v-if="stateChanges.length" class="change-list">
         <div v-for="change in stateChanges.slice(0, 8)" :key="`${change.fundCode}-${change.changeDate}`" class="change-item">
-          <div class="change-fund"><strong>{{ change.name }}</strong><span>{{ change.fundCode }} · {{ formatDate(change.changeDate) }}</span></div>
+          <div class="change-fund"><router-link class="fund-name-link" :to="{ name: 'fund-detail', params: { fundCode: change.fundCode } }">{{ change.name }}</router-link><span>{{ change.fundCode }} · {{ formatDate(change.changeDate) }}</span></div>
           <div class="state-flow">
             <t-tag :theme="stateTheme(change.fromState)" variant="light" size="small">{{ stateLabel(change.fromState) }}</t-tag>
             <span>→</span>
@@ -230,7 +230,7 @@ function eligibilityLabel(status: FundUniverseItem['eligibilityStatus']) {
       </template>
       <div v-if="riskAlerts.length" class="change-list">
         <div v-for="alert in riskAlerts.slice(0, 8)" :key="alert.fundCode" class="change-item risk-item">
-          <div class="change-fund"><strong>{{ alert.name }}</strong><span>{{ alert.fundCode }} · {{ formatDate(alert.navDate) }}</span></div>
+          <div class="change-fund"><router-link class="fund-name-link" :to="{ name: 'fund-detail', params: { fundCode: alert.fundCode } }">{{ alert.name }}</router-link><span>{{ alert.fundCode }} · {{ formatDate(alert.navDate) }}</span></div>
           <t-tag :theme="alert.alertLevel === 'HIGH' ? 'danger' : 'warning'" variant="light" size="small">{{ alert.alertLevel === 'HIGH' ? '高风险' : '关注' }}</t-tag>
           <div class="risk-metrics"><span>1日 {{ formatPercent(alert.return1d) }}</span><span>5日 {{ formatPercent(alert.return5d) }}</span><span>回撤 {{ formatPercent(alert.currentDrawdown) }}</span></div>
           <span class="change-reason">{{ alert.alertReason }}</span>
@@ -248,7 +248,7 @@ function eligibilityLabel(status: FundUniverseItem['eligibilityStatus']) {
       </div>
     </template>
     <t-table row-key="fundCode" :data="universe" :columns="universeColumns" :hover="true" table-layout="auto">
-      <template #fund="{ row }"><div class="fund-cell"><strong>{{ row.name }}</strong><span>{{ row.fundCode }} · {{ row.category }}</span></div></template>
+      <template #fund="{ row }"><div class="fund-cell"><router-link class="fund-name-link" :to="{ name: 'fund-detail', params: { fundCode: row.fundCode } }">{{ row.name }}</router-link><span>{{ row.fundCode }} · {{ row.category }}</span></div></template>
       <template #eligibilityStatus="{ row }"><t-tag :theme="eligibilityTheme(row.eligibilityStatus)" variant="light">{{ eligibilityLabel(row.eligibilityStatus) }}</t-tag></template>
       <template #inceptionDate="{ row }">{{ formatDate(row.inceptionDate) }}</template>
       <template #latestScaleCny="{ row }">{{ formatScale(row.latestScaleCny) }}</template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type { PrimaryTableCol } from 'tdesign-vue-next'
+import { useRoute, useRouter } from 'vue-router'
 
 import type { DashboardSummary, FundCandidate, FundUniverseItem, TrendState } from '@/types/research'
 import { formatPercent, stateLabel, stateTheme } from '@/utils/format'
@@ -11,8 +12,20 @@ const props = defineProps<{
   universe: FundUniverseItem[]
 }>()
 
-const keyword = ref('')
-const selectedState = ref<'ALL' | TrendState>('ALL')
+const route = useRoute()
+const router = useRouter()
+
+const keyword = computed({
+  get: () => String(route.query.q || ''),
+  set: (value: string) => updateQuery({ q: value || undefined }),
+})
+const selectedState = computed<'ALL' | TrendState>({
+  get: () => {
+    const state = String(route.query.state || 'ALL') as 'ALL' | TrendState
+    return stateOptions.some((option) => option.value === state) ? state : 'ALL'
+  },
+  set: (value) => updateQuery({ state: value === 'ALL' ? undefined : value }),
+})
 const stateOptions: Array<{ label: string; value: 'ALL' | TrendState }> = [
   { label: '全部状态', value: 'ALL' },
   { label: '确认', value: 'CONFIRMED' },
@@ -50,8 +63,13 @@ const columns: PrimaryTableCol<FundCandidate>[] = [
 ]
 
 function resetFilters() {
-  keyword.value = ''
-  selectedState.value = 'ALL'
+  void router.replace({ name: 'candidates', query: {} })
+}
+
+function updateQuery(patch: Record<string, string | undefined>) {
+  const query = { ...route.query, ...patch }
+  Object.keys(query).forEach((key) => query[key] == null && delete query[key])
+  void router.replace({ name: 'candidates', query })
 }
 </script>
 
@@ -84,7 +102,7 @@ function resetFilters() {
     </div>
 
     <t-table v-if="filteredCandidates.length" row-key="fundCode" :data="filteredCandidates" :columns="columns" :hover="true" :stripe="true" table-layout="auto">
-      <template #fund="{ row }"><div class="fund-cell"><strong>{{ row.name }}</strong><span>{{ row.fundCode }} · {{ row.category }}</span></div></template>
+      <template #fund="{ row }"><div class="fund-cell"><router-link class="fund-name-link" :to="{ name: 'fund-detail', params: { fundCode: row.fundCode } }">{{ row.name }}</router-link><span>{{ row.fundCode }} · {{ row.category }}</span></div></template>
       <template #state="{ row }"><t-tag :theme="stateTheme(row.state)" variant="light">{{ stateLabel(row.state) }}</t-tag></template>
       <template #researchScore="{ row }"><strong class="score-value">{{ row.researchScore?.toFixed(1) ?? '—' }}</strong></template>
       <template #return4w="{ row }">{{ formatPercent(row.return4w) }}</template>

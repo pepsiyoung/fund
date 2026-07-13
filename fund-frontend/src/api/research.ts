@@ -2,6 +2,7 @@ import { request } from './http'
 import type {
   DashboardSummary,
   FundCandidate,
+  FundDetail,
   FundRiskAlert,
   FundStateChange,
   FundUniverseItem,
@@ -25,4 +26,8 @@ export function fetchStateChanges(limit = 20) {
 
 export function fetchRiskAlerts(limit = 20) {
   return request<FundRiskAlert[]>(`/api/v1/research/risk-alerts?limit=${limit}`)
+}
+
+export function fetchFundDetail(fundCode: string) {
+  return request<FundDetail>(`/api/v1/research/funds/${encodeURIComponent(fundCode)}`)
 }
