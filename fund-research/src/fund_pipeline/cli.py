@@ -32,6 +32,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     weekly = subparsers.add_parser("build-weekly", help="生成周频特征和状态")
     weekly.add_argument("--limit", type=int)
+    weekly.add_argument("--date", type=date.fromisoformat, help="发布日；只使用此前已完成周的数据")
+
+    daily_risk = subparsers.add_parser("build-daily-risk", help="生成日频风险快照")
+    daily_risk.add_argument("--limit", type=int)
+
+    daily = subparsers.add_parser("run-daily", help="执行每日净值、元数据、准入与风险任务")
+    daily.add_argument("--limit", type=int)
+
+    weekly_run = subparsers.add_parser("run-weekly", help="刷新主数据并发布正式周频状态")
+    weekly_run.add_argument("--limit", type=int)
+    weekly_run.add_argument("--date", type=date.fromisoformat)
 
     run = subparsers.add_parser("run", help="依次执行主数据、净值和周频状态")
     run.add_argument("--master-limit", type=int, default=20)
@@ -55,7 +66,27 @@ def main() -> None:
     elif args.command == "evaluate-universe":
         result = pipeline.evaluate_universe(args.date)
     elif args.command == "build-weekly":
-        result = pipeline.build_weekly(args.limit)
+        result = pipeline.build_weekly(args.limit, args.date)
+    elif args.command == "build-daily-risk":
+        result = pipeline.build_daily_risk(args.limit)
+    elif args.command == "run-daily":
+        result = {
+            "metadata": pipeline.sync_metadata(args.limit),
+            "nav": pipeline.sync_nav(args.limit),
+        }
+        result["universe"] = pipeline.evaluate_universe()
+        result["daily_risk"] = pipeline.build_daily_risk(args.limit)
+    elif args.command == "run-weekly":
+        result = {
+            "master": pipeline.sync_master(
+                ["股票型", "混合型", "指数型"], args.limit
+            ),
+            "metadata": pipeline.sync_metadata(args.limit),
+            "nav": pipeline.sync_nav(args.limit),
+        }
+        result["universe"] = pipeline.evaluate_universe(args.date)
+        result["daily_risk"] = pipeline.build_daily_risk(args.limit)
+        result["weekly"] = pipeline.build_weekly(args.limit, args.date)
     else:
         result = {
             "master": pipeline.sync_master(

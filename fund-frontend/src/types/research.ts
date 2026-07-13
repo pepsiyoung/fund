@@ -57,3 +57,25 @@ export interface FundUniverseItem {
   eligibilityStatus: 'ELIGIBLE' | 'REJECTED' | 'INSUFFICIENT_DATA'
   eligibilityReason: string | null
 }
+
+export interface FundStateChange {
+  fundCode: string
+  name: string
+  changeDate: string
+  fromState: TrendState
+  toState: TrendState
+  changeReason: string
+  ruleVersion: string
+}
+
+export interface FundRiskAlert {
+  fundCode: string
+  name: string
+  navDate: string
+  return1d: number | null
+  return5d: number | null
+  currentDrawdown: number | null
+  volatility20d: number | null
+  alertLevel: 'WATCH' | 'HIGH'
+  alertReason: string
+}

@@ -13,6 +13,16 @@
 
 顶层 `docker-compose.yml` 用于启动本地依赖（如 PostgreSQL）。
 
+研究管道已内置定时服务：默认每天 06:30 同步净值、元数据和日频风险，每周六 07:00
+发布正式周频状态、候选池和状态变化。运行 `docker compose up -d --build` 即会一并启动。
+
+Python 管道也可以完全通过 Compose 手动运行，无需在宿主机创建虚拟环境：
+
+```bash
+docker compose run --rm fund-daily   # 执行一次日任务
+docker compose run --rm fund-weekly  # 执行一次周任务
+```
+
 ---
 
 ## fund-backend

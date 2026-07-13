@@ -177,8 +177,27 @@ select {
 }
 
 .app-content {
+  min-width: 0;
   padding: 28px 36px 48px;
+  overflow-x: hidden;
   background: transparent;
+}
+
+.app-shell > .t-layout {
+  min-width: 0;
+}
+
+.candidate-card,
+.universe-card,
+.candidate-workbench {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.candidate-card .t-table__content,
+.universe-card .t-table__content,
+.candidate-workbench .t-table__content {
+  overflow-x: auto;
 }
 
 .dataset-alert {
@@ -579,6 +598,74 @@ select {
   justify-content: center;
 }
 
+.change-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 18px 0;
+}
+
+.change-card {
+  border: 1px solid rgba(222, 229, 236, 0.86) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 8px 28px rgba(28, 47, 72, 0.045);
+}
+
+.change-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.change-item {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.8fr) auto minmax(180px, 1.2fr);
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid #edf1f5;
+}
+
+.change-item:last-child {
+  border-bottom: 0;
+}
+
+.change-fund strong,
+.change-fund span {
+  display: block;
+}
+
+.change-fund strong {
+  color: #243044;
+  font-size: 13px;
+}
+
+.change-fund span,
+.change-reason,
+.risk-metrics {
+  color: #8795a6;
+  font-size: 11px;
+}
+
+.change-fund span {
+  margin-top: 3px;
+}
+
+.state-flow,
+.risk-metrics {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.risk-item {
+  grid-template-columns: minmax(150px, 0.8fr) auto minmax(190px, 1fr);
+}
+
+.risk-item .change-reason {
+  grid-column: 1 / -1;
+  margin-top: -7px;
+}
+
 @media (max-width: 1380px) {
   .hero-panel {
     grid-template-columns: 1fr;
@@ -589,5 +676,9 @@ select {
     align-items: flex-start;
     flex-direction: column;
     gap: 10px;
+  }
+
+  .change-grid {
+    grid-template-columns: 1fr;
   }
 }

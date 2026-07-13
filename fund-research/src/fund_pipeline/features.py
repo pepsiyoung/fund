@@ -6,6 +6,41 @@ import pandas as pd
 
 
 RULE_VERSION = "weekly-state-v0.1"
+DAILY_RISK_RULE_VERSION = "daily-risk-v0.1"
+
+
+def calculate_daily_risk_features(nav: pd.DataFrame, data_version: str) -> pd.DataFrame:
+    if nav.empty:
+        return pd.DataFrame()
+
+    frame = nav[["nav_date", "adjusted_nav"]].copy()
+    frame["nav_date"] = pd.to_datetime(frame["nav_date"])
+    frame["adjusted_nav"] = pd.to_numeric(frame["adjusted_nav"], errors="coerce")
+    frame = frame.dropna().drop_duplicates("nav_date", keep="last").sort_values("nav_date")
+    frame["return_1d"] = frame["adjusted_nav"].pct_change(fill_method=None)
+    frame["return_5d"] = frame["adjusted_nav"].pct_change(5, fill_method=None)
+    frame["current_drawdown"] = (
+        frame["adjusted_nav"] / frame["adjusted_nav"].cummax() - 1.0
+    )
+    frame["volatility_20d"] = frame["return_1d"].rolling(20).std() * (252**0.5)
+
+    alerts = frame.apply(_daily_alert, axis=1, result_type="expand")
+    alerts.columns = ["alert_level", "alert_reason"]
+    frame[["alert_level", "alert_reason"]] = alerts
+    frame["data_version"] = data_version
+    frame["rule_version"] = DAILY_RISK_RULE_VERSION
+    return frame
+
+
+def _daily_alert(row: pd.Series) -> tuple[str, str]:
+    return_1d = row["return_1d"]
+    return_5d = row["return_5d"]
+    drawdown = row["current_drawdown"]
+    if (pd.notna(return_1d) and return_1d <= -0.03) or drawdown <= -0.15:
+        return "HIGH", "单日跌幅达到3%或历史高点回撤达到15%"
+    if (pd.notna(return_5d) and return_5d <= -0.05) or drawdown <= -0.10:
+        return "WATCH", "近5日跌幅达到5%或历史高点回撤达到10%"
+    return "NORMAL", "未触发日频风险阈值"
 
 
 def calculate_weekly_features(nav: pd.DataFrame, data_version: str) -> pd.DataFrame:
@@ -177,6 +212,33 @@ def snapshot_records(frame: pd.DataFrame) -> list[dict]:
             if pd.isna(value):
                 normalized[key] = None
             elif key == "week_date":
+                normalized[key] = value.date() if hasattr(value, "date") else value
+            else:
+                normalized[key] = value
+        result.append(normalized)
+    return result
+
+
+def daily_risk_records(frame: pd.DataFrame) -> list[dict]:
+    columns = [
+        "nav_date",
+        "adjusted_nav",
+        "return_1d",
+        "return_5d",
+        "current_drawdown",
+        "volatility_20d",
+        "alert_level",
+        "alert_reason",
+        "data_version",
+        "rule_version",
+    ]
+    result: list[dict] = []
+    for row in frame[columns].to_dict("records"):
+        normalized = {}
+        for key, value in row.items():
+            if pd.isna(value):
+                normalized[key] = None
+            elif key == "nav_date":
                 normalized[key] = value.date() if hasattr(value, "date") else value
             else:
                 normalized[key] = value

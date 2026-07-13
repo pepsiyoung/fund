@@ -133,24 +133,25 @@ class FundRepository:
                     share_count += 1
         return entity_count, share_count
 
-    def primary_shares(self, limit: int) -> list[str]:
+    def primary_shares(self, limit: int | None = None) -> list[str]:
+        limit_clause = "LIMIT :limit" if limit else ""
         with self.engine.connect() as connection:
             return list(
                 connection.execute(
                     text(
-                        """
+                        f"""
                         SELECT primary_share_code
                         FROM fund_entity
                         WHERE lifecycle_status = 'ACTIVE'
                         ORDER BY fund_code
-                        LIMIT :limit
+                        {limit_clause}
                         """
                     ),
-                    {"limit": limit},
+                    {"limit": limit} if limit else {},
                 ).scalars()
             )
 
-    def funds_for_metadata(self, limit: int) -> list[str]:
+    def funds_for_metadata(self, limit: int | None = None) -> list[str]:
         return self.primary_shares(limit)
 
     def upsert_metadata(self, metadata: dict[str, Any], provider: str) -> None:
@@ -160,7 +161,7 @@ class FundRepository:
         else:
             inception = None
         with self.engine.begin() as connection:
-            connection.execute(
+            fund_id = connection.execute(
                 text(
                     """
                     UPDATE fund_entity
@@ -176,6 +177,7 @@ class FundRepository:
                         metadata_observed_at = CURRENT_TIMESTAMP,
                         updated_at = CURRENT_TIMESTAMP
                     WHERE fund_code = :fund_code
+                    RETURNING id
                     """
                 ),
                 {
@@ -183,6 +185,30 @@ class FundRepository:
                     "inception_date": inception,
                     "provider": provider,
                 },
+            ).scalar_one()
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO fund_metadata_snapshot(
+                        fund_id, observation_date, fund_manager, fund_company,
+                        scale_cny, benchmark, subscription_status,
+                        redemption_status, source
+                    ) VALUES (
+                        :fund_id, CURRENT_DATE, :fund_manager, :fund_company,
+                        :latest_scale_cny, :benchmark, :subscription_status,
+                        :redemption_status, :provider
+                    )
+                    ON CONFLICT (fund_id, observation_date, source) DO UPDATE SET
+                        fund_manager = EXCLUDED.fund_manager,
+                        fund_company = EXCLUDED.fund_company,
+                        scale_cny = EXCLUDED.scale_cny,
+                        benchmark = EXCLUDED.benchmark,
+                        subscription_status = EXCLUDED.subscription_status,
+                        redemption_status = EXCLUDED.redemption_status,
+                        observed_at = CURRENT_TIMESTAMP
+                    """
+                ),
+                {**metadata, "fund_id": fund_id, "provider": provider},
             )
 
     def load_eligibility_inputs(self) -> pd.DataFrame:
@@ -333,10 +359,68 @@ class FundRepository:
                         subscription_status = EXCLUDED.subscription_status,
                         redemption_status = EXCLUDED.redemption_status,
                         source = EXCLUDED.source,
-                        ingested_at = CURRENT_TIMESTAMP
+                        last_checked_at = CURRENT_TIMESTAMP
                     """
                 ),
                 records,
+            )
+        return len(records)
+
+    def replace_daily_risk_snapshots(
+        self,
+        fund_id: int,
+        rows: Iterable[dict[str, Any]],
+    ) -> int:
+        records = list(rows)
+        if not records:
+            return 0
+        for record in records:
+            record["fund_id"] = fund_id
+        with self.engine.begin() as connection:
+            connection.execute(
+                text("UPDATE fund_daily_risk_snapshot SET is_latest = FALSE WHERE fund_id = :fund_id"),
+                {"fund_id": fund_id},
+            )
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO fund_daily_risk_snapshot(
+                        fund_id, nav_date, adjusted_nav, return_1d, return_5d,
+                        current_drawdown, volatility_20d, alert_level, alert_reason,
+                        is_latest, data_version, rule_version
+                    ) VALUES (
+                        :fund_id, :nav_date, :adjusted_nav, :return_1d, :return_5d,
+                        :current_drawdown, :volatility_20d, :alert_level, :alert_reason,
+                        FALSE, :data_version, :rule_version
+                    )
+                    ON CONFLICT (fund_id, nav_date) DO UPDATE SET
+                        adjusted_nav = EXCLUDED.adjusted_nav,
+                        return_1d = EXCLUDED.return_1d,
+                        return_5d = EXCLUDED.return_5d,
+                        current_drawdown = EXCLUDED.current_drawdown,
+                        volatility_20d = EXCLUDED.volatility_20d,
+                        alert_level = EXCLUDED.alert_level,
+                        alert_reason = EXCLUDED.alert_reason,
+                        data_version = EXCLUDED.data_version,
+                        rule_version = EXCLUDED.rule_version,
+                        generated_at = CURRENT_TIMESTAMP
+                    """
+                ),
+                records,
+            )
+            connection.execute(
+                text(
+                    """
+                    UPDATE fund_daily_risk_snapshot
+                    SET is_latest = TRUE
+                    WHERE fund_id = :fund_id
+                      AND nav_date = (
+                          SELECT MAX(nav_date) FROM fund_daily_risk_snapshot
+                          WHERE fund_id = :fund_id
+                      )
+                    """
+                ),
+                {"fund_id": fund_id},
             )
         return len(records)
 
@@ -456,6 +540,63 @@ class FundRepository:
                 ),
                 {"data_version": data_version},
             )
+
+    def publish_candidate_history(self, data_version: str) -> dict[str, int]:
+        with self.engine.begin() as connection:
+            candidate_count = connection.execute(
+                text(
+                    """
+                    INSERT INTO research_candidate_snapshot(
+                        fund_id, snapshot_date, trend_state, research_score,
+                        state_reason, data_version, rule_version
+                    )
+                    SELECT s.fund_id, s.week_date, s.trend_state, s.research_score,
+                           s.state_reason, :data_version, s.rule_version
+                    FROM fund_weekly_snapshot s
+                    JOIN fund_entity f ON f.id = s.fund_id
+                    WHERE s.is_latest = TRUE
+                      AND f.current_eligible = TRUE
+                      AND s.trend_state IN ('PREPARING', 'CONFIRMED', 'HOLDING', 'COOLING')
+                    ON CONFLICT (fund_id, snapshot_date, rule_version) DO UPDATE SET
+                        trend_state = EXCLUDED.trend_state,
+                        research_score = EXCLUDED.research_score,
+                        state_reason = EXCLUDED.state_reason,
+                        data_version = EXCLUDED.data_version,
+                        published_at = CURRENT_TIMESTAMP
+                    """
+                ),
+                {"data_version": data_version},
+            ).rowcount
+            transition_count = connection.execute(
+                text(
+                    """
+                    WITH ordered AS (
+                        SELECT fund_id, week_date, trend_state, state_reason,
+                               data_version, rule_version,
+                               LAG(trend_state) OVER (
+                                   PARTITION BY fund_id, rule_version ORDER BY week_date
+                               ) AS previous_state
+                        FROM fund_weekly_snapshot
+                    )
+                    INSERT INTO fund_state_transition(
+                        fund_id, change_date, from_state, to_state, change_reason,
+                        data_version, rule_version
+                    )
+                    SELECT fund_id, week_date, previous_state, trend_state, state_reason,
+                           data_version, rule_version
+                    FROM ordered
+                    WHERE previous_state IS NOT NULL
+                      AND previous_state <> trend_state
+                    ON CONFLICT (fund_id, change_date, rule_version) DO UPDATE SET
+                        from_state = EXCLUDED.from_state,
+                        to_state = EXCLUDED.to_state,
+                        change_reason = EXCLUDED.change_reason,
+                        data_version = EXCLUDED.data_version,
+                        generated_at = CURRENT_TIMESTAMP
+                    """
+                )
+            ).rowcount
+        return {"candidates": candidate_count, "transitions": transition_count}
 
 
 def _none_if_na(value: Any) -> Any:

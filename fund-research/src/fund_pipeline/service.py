@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 
 from fund_pipeline.features import (
+    calculate_daily_risk_features,
     calculate_weekly_features,
+    daily_risk_records,
     make_data_version,
     snapshot_records,
 )
@@ -45,7 +47,7 @@ class FundPipeline:
             )
             raise
 
-    def sync_nav(self, limit: int) -> dict:
+    def sync_nav(self, limit: int | None = None) -> dict:
         share_codes = self.repository.primary_shares(limit)
         run_id = self.repository.create_import_run(
             self.provider.name, "NAV", len(share_codes)
@@ -84,7 +86,7 @@ class FundPipeline:
             "errors": errors,
         }
 
-    def sync_metadata(self, limit: int) -> dict:
+    def sync_metadata(self, limit: int | None = None) -> dict:
         codes = self.repository.funds_for_metadata(limit)
         run_id = self.repository.create_import_run(
             self.provider.name, "METADATA", len(codes)
@@ -131,9 +133,15 @@ class FundPipeline:
             "data_version": data_version,
         }
 
-    def build_weekly(self, fund_limit: int | None = None) -> dict:
+    def build_weekly(
+        self,
+        fund_limit: int | None = None,
+        as_of: date | None = None,
+    ) -> dict:
         daily = self.repository.load_primary_nav(fund_limit)
         data_version = make_data_version()
+        cutoff = _last_completed_friday(as_of or date.today())
+        daily = daily[daily["nav_date"].dt.date <= cutoff]
         processed = 0
         snapshot_count = 0
 
@@ -145,8 +153,35 @@ class FundPipeline:
             processed += 1
 
         self.repository.publish_dataset_status(data_version)
+        history = self.repository.publish_candidate_history(data_version)
+        return {
+            "funds": processed,
+            "snapshots": snapshot_count,
+            "data_version": data_version,
+            "data_through": cutoff,
+            **history,
+        }
+
+    def build_daily_risk(self, fund_limit: int | None = None) -> dict:
+        daily = self.repository.load_primary_nav(fund_limit)
+        data_version = make_data_version().replace("fund-weekly", "fund-daily")
+        processed = 0
+        snapshot_count = 0
+        for fund_id, group in daily.groupby("fund_id"):
+            features = calculate_daily_risk_features(group, data_version)
+            snapshot_count += self.repository.replace_daily_risk_snapshots(
+                int(fund_id), daily_risk_records(features)
+            )
+            processed += 1
         return {
             "funds": processed,
             "snapshots": snapshot_count,
             "data_version": data_version,
         }
+
+
+def _last_completed_friday(as_of: date) -> date:
+    days_since_friday = (as_of.weekday() - 4) % 7
+    if days_since_friday == 0 and as_of.weekday() == 4:
+        days_since_friday = 7
+    return as_of - timedelta(days=days_since_friday)

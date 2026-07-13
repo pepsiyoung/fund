@@ -3,8 +3,20 @@ import { computed, onMounted, ref } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 
-import { fetchCandidates, fetchDashboard, fetchUniverse } from '@/api/research'
-import type { DashboardSummary, FundCandidate, FundUniverseItem } from '@/types/research'
+import {
+  fetchCandidates,
+  fetchDashboard,
+  fetchRiskAlerts,
+  fetchStateChanges,
+  fetchUniverse,
+} from '@/api/research'
+import type {
+  DashboardSummary,
+  FundCandidate,
+  FundRiskAlert,
+  FundStateChange,
+  FundUniverseItem,
+} from '@/types/research'
 import { formatDate } from '@/utils/format'
 
 const route = useRoute()
@@ -14,6 +26,8 @@ const refreshing = ref(false)
 const dashboard = ref<DashboardSummary | null>(null)
 const candidates = ref<FundCandidate[]>([])
 const universe = ref<FundUniverseItem[]>([])
+const stateChanges = ref<FundStateChange[]>([])
+const riskAlerts = ref<FundRiskAlert[]>([])
 const loadError = ref<string | null>(null)
 
 const activeMenu = computed(() => String(route.name || 'dashboard'))
@@ -28,14 +42,18 @@ function navigateTo(name: string) {
 async function loadResearchData(showSuccess = false) {
   try {
     loadError.value = null
-    const [summary, rows, universeRows] = await Promise.all([
+    const [summary, rows, universeRows, changeRows, alertRows] = await Promise.all([
       fetchDashboard(),
       fetchCandidates(),
       fetchUniverse(),
+      fetchStateChanges(),
+      fetchRiskAlerts(),
     ])
     dashboard.value = summary
     candidates.value = rows
     universe.value = universeRows
+    stateChanges.value = changeRows
+    riskAlerts.value = alertRows
     if (showSuccess) MessagePlugin.success('研究数据已刷新')
   } catch (error) {
     const message = error instanceof Error ? error.message : '研究服务暂不可用'
@@ -116,6 +134,8 @@ onMounted(async () => {
               :dashboard="dashboard"
               :candidates="candidates"
               :universe="universe"
+              :state-changes="stateChanges"
+              :risk-alerts="riskAlerts"
             />
           </router-view>
         </template>

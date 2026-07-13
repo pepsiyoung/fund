@@ -5,12 +5,16 @@ import cn.pepsiyoung.fund.research.api.DatasetStatusResponse;
 import cn.pepsiyoung.fund.research.api.FundCandidateResponse;
 import cn.pepsiyoung.fund.research.api.FundDetailResponse;
 import cn.pepsiyoung.fund.research.api.FundSnapshotResponse;
+import cn.pepsiyoung.fund.research.api.FundStateChangeResponse;
+import cn.pepsiyoung.fund.research.api.FundRiskAlertResponse;
 import cn.pepsiyoung.fund.research.api.FundUniverseResponse;
 import cn.pepsiyoung.fund.research.domain.FundEntity;
 import cn.pepsiyoung.fund.research.domain.FundWeeklySnapshot;
 import cn.pepsiyoung.fund.research.domain.ResearchDatasetStatus;
 import cn.pepsiyoung.fund.research.domain.TrendState;
 import cn.pepsiyoung.fund.research.repository.FundEntityRepository;
+import cn.pepsiyoung.fund.research.repository.FundDailyRiskSnapshotRepository;
+import cn.pepsiyoung.fund.research.repository.FundStateTransitionRepository;
 import cn.pepsiyoung.fund.research.repository.FundWeeklySnapshotRepository;
 import cn.pepsiyoung.fund.research.repository.ResearchDatasetStatusRepository;
 import java.util.ArrayList;
@@ -35,15 +39,21 @@ public class ResearchQueryService {
   private final FundEntityRepository fundEntityRepository;
   private final FundWeeklySnapshotRepository snapshotRepository;
   private final ResearchDatasetStatusRepository datasetStatusRepository;
+  private final FundStateTransitionRepository stateTransitionRepository;
+  private final FundDailyRiskSnapshotRepository dailyRiskSnapshotRepository;
 
   public ResearchQueryService(
       FundEntityRepository fundEntityRepository,
       FundWeeklySnapshotRepository snapshotRepository,
-      ResearchDatasetStatusRepository datasetStatusRepository
+      ResearchDatasetStatusRepository datasetStatusRepository,
+      FundStateTransitionRepository stateTransitionRepository,
+      FundDailyRiskSnapshotRepository dailyRiskSnapshotRepository
   ) {
     this.fundEntityRepository = fundEntityRepository;
     this.snapshotRepository = snapshotRepository;
     this.datasetStatusRepository = datasetStatusRepository;
+    this.stateTransitionRepository = stateTransitionRepository;
+    this.dailyRiskSnapshotRepository = dailyRiskSnapshotRepository;
   }
 
   public DashboardSummaryResponse getDashboardSummary() {
@@ -100,6 +110,43 @@ public class ResearchQueryService {
             fund.isCurrentEligible(),
             fund.getEligibilityStatus(),
             fund.getEligibilityReason()
+        ))
+        .toList();
+  }
+
+  public List<FundStateChangeResponse> getRecentStateChanges(int limit) {
+    return stateTransitionRepository
+        .findAllByOrderByChangeDateDescIdDesc(PageRequest.of(0, Math.min(Math.max(limit, 1), 100)))
+        .stream()
+        .map(change -> new FundStateChangeResponse(
+            change.getFund().getFundCode(),
+            change.getFund().getName(),
+            change.getChangeDate(),
+            change.getFromState(),
+            change.getToState(),
+            change.getChangeReason(),
+            change.getRuleVersion()
+        ))
+        .toList();
+  }
+
+  public List<FundRiskAlertResponse> getRiskAlerts(int limit) {
+    return dailyRiskSnapshotRepository
+        .findByLatestTrueAndAlertLevelNotOrderByCurrentDrawdownAsc(
+            "NORMAL",
+            PageRequest.of(0, Math.min(Math.max(limit, 1), 100))
+        )
+        .stream()
+        .map(alert -> new FundRiskAlertResponse(
+            alert.getFund().getFundCode(),
+            alert.getFund().getName(),
+            alert.getNavDate(),
+            alert.getReturn1d(),
+            alert.getReturn5d(),
+            alert.getCurrentDrawdown(),
+            alert.getVolatility20d(),
+            alert.getAlertLevel(),
+            alert.getAlertReason()
         ))
         .toList();
   }

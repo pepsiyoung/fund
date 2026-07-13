@@ -44,6 +44,52 @@ fund-pipeline run --master-limit 20 --nav-limit 5
 
 默认限制是为了避免初次运行直接对公开数据源发起全量请求。确认字段和限流策略稳定后，再逐步扩大批量。
 
+## 日常与周频任务
+
+每日任务同步净值和元数据、保存当日准入结论，并生成日频风险快照：
+
+```bash
+fund-pipeline run-daily
+```
+
+正式周频任务刷新基金主数据，并且只使用已经结束的自然周生成状态、候选池和状态变化：
+
+```bash
+fund-pipeline run-weekly
+```
+
+`docker compose up -d --build` 会同时启动 `fund-scheduler`。默认使用
+`Asia/Shanghai` 时区，每天 06:30 运行日任务，每周六 07:00 运行正式周任务。可通过以下环境变量调整：
+
+- `PIPELINE_DAILY_AT`
+- `PIPELINE_WEEKLY_DAY`：周一为 `0`，周六为 `5`
+- `PIPELINE_WEEKLY_AT`
+- `PIPELINE_FUND_LIMIT`：`0` 表示全部基金
+- `PIPELINE_REQUEST_INTERVAL`
+
+调度任务是幂等的；同一天重复执行会更新当天快照，不会制造重复记录。
+
+无需在宿主机安装 Python，也可以通过 Compose 手动执行一次任务：
+
+```bash
+# 每日同步、准入评估与风险快照
+docker compose run --rm fund-daily
+
+# 完整周任务与正式周频状态发布
+docker compose run --rm fund-weekly
+```
+
+`fund-daily` 和 `fund-weekly` 使用 `jobs` profile，不会被普通的
+`docker compose up` 自动执行；它们与 `fund-scheduler` 共用同一个 Python 镜像和数据库配置。
+
+## 点时历史与审计
+
+- 日净值保留首次采集时间、最后检查时间和修订时间；源数据发生修订时写入 `fund_nav_revision`。
+- 规模、基金经理、业绩基准和申赎状态按观察日写入 `fund_metadata_snapshot`。
+- 日频风险写入 `fund_daily_risk_snapshot`，正式候选写入 `research_candidate_snapshot`。
+- 周频状态变化写入 `fund_state_transition`，用于首页变化时间线和后续回测。
+- 周中运行 `build-weekly` 不会把尚未结束的本周发布为正式状态。
+
 ## 当前数据来源
 
 - `fund_open_fund_rank_em`：股票型、混合型、指数型基金代码、名称和最新净值概览。

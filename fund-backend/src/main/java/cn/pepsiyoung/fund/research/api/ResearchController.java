@@ -42,6 +42,20 @@ public class ResearchController {
     return researchQueryService.getUniverse();
   }
 
+  @GetMapping("/state-changes")
+  public List<FundStateChangeResponse> stateChanges(
+      @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit
+  ) {
+    return researchQueryService.getRecentStateChanges(limit);
+  }
+
+  @GetMapping("/risk-alerts")
+  public List<FundRiskAlertResponse> riskAlerts(
+      @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit
+  ) {
+    return researchQueryService.getRiskAlerts(limit);
+  }
+
   @GetMapping("/funds/{fundCode}")
   public FundDetailResponse fundDetail(
       @PathVariable

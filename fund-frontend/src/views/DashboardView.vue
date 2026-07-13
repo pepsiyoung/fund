@@ -3,13 +3,22 @@ import { computed } from 'vue'
 import type { PrimaryTableCol } from 'tdesign-vue-next'
 import { useRouter } from 'vue-router'
 
-import type { DashboardSummary, FundCandidate, FundUniverseItem, TrendState } from '@/types/research'
+import type {
+  DashboardSummary,
+  FundCandidate,
+  FundRiskAlert,
+  FundStateChange,
+  FundUniverseItem,
+  TrendState,
+} from '@/types/research'
 import { formatDate, formatPercent, stateLabel, stateTheme } from '@/utils/format'
 
 const props = defineProps<{
   dashboard: DashboardSummary | null
   candidates: FundCandidate[]
   universe: FundUniverseItem[]
+  stateChanges: FundStateChange[]
+  riskAlerts: FundRiskAlert[]
 }>()
 const router = useRouter()
 
@@ -187,6 +196,47 @@ function eligibilityLabel(status: FundUniverseItem['eligibilityStatus']) {
         <template #distance52wHigh="{ row }">{{ formatPercent(row.distance52wHigh) }}</template>
       </t-table>
       <t-empty v-else title="暂无候选数据" description="完成基金主数据与复权净值导入后，候选会在这里生成。" class="empty-state" />
+    </t-card>
+  </section>
+
+  <section class="change-grid">
+    <t-card class="change-card" :bordered="false">
+      <template #header>
+        <div class="section-heading">
+          <div><span class="eyebrow">STATE TIMELINE</span><h3>近期状态变化</h3></div>
+          <t-tag theme="primary" variant="light">{{ stateChanges.length }} 条</t-tag>
+        </div>
+      </template>
+      <div v-if="stateChanges.length" class="change-list">
+        <div v-for="change in stateChanges.slice(0, 8)" :key="`${change.fundCode}-${change.changeDate}`" class="change-item">
+          <div class="change-fund"><strong>{{ change.name }}</strong><span>{{ change.fundCode }} · {{ formatDate(change.changeDate) }}</span></div>
+          <div class="state-flow">
+            <t-tag :theme="stateTheme(change.fromState)" variant="light" size="small">{{ stateLabel(change.fromState) }}</t-tag>
+            <span>→</span>
+            <t-tag :theme="stateTheme(change.toState)" variant="light" size="small">{{ stateLabel(change.toState) }}</t-tag>
+          </div>
+          <span class="change-reason">{{ change.changeReason }}</span>
+        </div>
+      </div>
+      <t-empty v-else title="暂无状态变化" description="完成首次正式周频发布后，这里会记录状态切换。" />
+    </t-card>
+
+    <t-card class="change-card" :bordered="false">
+      <template #header>
+        <div class="section-heading">
+          <div><span class="eyebrow">DAILY RISK</span><h3>日频风险预警</h3></div>
+          <t-tag :theme="riskAlerts.some((item) => item.alertLevel === 'HIGH') ? 'danger' : 'warning'" variant="light">{{ riskAlerts.length }} 条</t-tag>
+        </div>
+      </template>
+      <div v-if="riskAlerts.length" class="change-list">
+        <div v-for="alert in riskAlerts.slice(0, 8)" :key="alert.fundCode" class="change-item risk-item">
+          <div class="change-fund"><strong>{{ alert.name }}</strong><span>{{ alert.fundCode }} · {{ formatDate(alert.navDate) }}</span></div>
+          <t-tag :theme="alert.alertLevel === 'HIGH' ? 'danger' : 'warning'" variant="light" size="small">{{ alert.alertLevel === 'HIGH' ? '高风险' : '关注' }}</t-tag>
+          <div class="risk-metrics"><span>1日 {{ formatPercent(alert.return1d) }}</span><span>5日 {{ formatPercent(alert.return5d) }}</span><span>回撤 {{ formatPercent(alert.currentDrawdown) }}</span></div>
+          <span class="change-reason">{{ alert.alertReason }}</span>
+        </div>
+      </div>
+      <t-empty v-else title="当前无风险预警" description="每日任务会检查单日、5日跌幅和历史高点回撤。" />
     </t-card>
   </section>
 

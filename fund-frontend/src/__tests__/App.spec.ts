@@ -37,6 +37,8 @@ describe('App', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(dashboard), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
 
     const router = createRouter({ history: createMemoryHistory(), routes })
     await router.push('/')
@@ -91,6 +93,8 @@ describe('App', () => {
       )
       .mockResolvedValueOnce(new Response(JSON.stringify([candidate]), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
 
     const router = createRouter({ history: createMemoryHistory(), routes })
     await router.push('/')
@@ -111,6 +115,8 @@ describe('App', () => {
   it('supports opening the candidate route directly', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(JSON.stringify(dashboard), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
     const router = createRouter({ history: createMemoryHistory(), routes })

@@ -1,3 +1,24 @@
+x-fund-research: &fund-research
+  image: fund-research:local
+  build:
+    context: ./fund-research
+  environment:
+    DB_HOST: postgres
+    DB_PORT: 5432
+    DB_NAME: fund
+    DB_USERNAME: example_user
+    DB_PASSWORD: example_password
+    PYTHONUNBUFFERED: "1"
+    PIPELINE_TIMEZONE: Asia/Shanghai
+    PIPELINE_DAILY_AT: "06:30"
+    PIPELINE_WEEKLY_DAY: "5"
+    PIPELINE_WEEKLY_AT: "07:00"
+    PIPELINE_FUND_LIMIT: "0"
+    PIPELINE_REQUEST_INTERVAL: "0.35"
+  depends_on:
+    postgres:
+      condition: service_healthy
+
 services:
   postgres:
     image: postgres:16.2-alpine
@@ -29,6 +50,15 @@ services:
       retries: 10
     restart: unless-stopped
 
+  fund-frontend:
+    build:
+      context: ./fund-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - fund-backend
+    restart: unless-stopped
+
   fund-backend:
     build:
       context: ./fund-backend
@@ -46,14 +76,24 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  fund-frontend:
-    build:
-      context: ./fund-frontend
-    ports:
-      - "5173:80"
-    depends_on:
-      - fund-backend
+  fund-scheduler:
+    <<: *fund-research
     restart: unless-stopped
+
+  # One-shot Python jobs. Run explicitly with:
+  # docker compose run --rm fund-daily
+  # docker compose run --rm fund-weekly
+  fund-daily:
+    <<: *fund-research
+    command: ["fund-pipeline", "run-daily"]
+    profiles: ["jobs"]
+    restart: "no"
+
+  fund-weekly:
+    <<: *fund-research
+    command: ["fund-pipeline", "run-weekly"]
+    profiles: ["jobs"]
+    restart: "no"
 
 volumes:
   postgres_data:
