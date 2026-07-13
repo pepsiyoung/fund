@@ -101,7 +101,7 @@ function updateQuery(patch: Record<string, string | undefined>) {
       </div>
     </div>
 
-    <t-table v-if="filteredCandidates.length" row-key="fundCode" :data="filteredCandidates" :columns="columns" :hover="true" :stripe="true" table-layout="auto">
+    <t-table v-if="filteredCandidates.length" class="desktop-research-table" row-key="fundCode" :data="filteredCandidates" :columns="columns" :hover="true" :stripe="true" table-layout="auto">
       <template #fund="{ row }"><div class="fund-cell"><router-link class="fund-name-link" :to="{ name: 'fund-detail', params: { fundCode: row.fundCode } }">{{ row.name }}</router-link><span>{{ row.fundCode }} · {{ row.category }}</span></div></template>
       <template #state="{ row }"><t-tag :theme="stateTheme(row.state)" variant="light">{{ stateLabel(row.state) }}</t-tag></template>
       <template #researchScore="{ row }"><strong class="score-value">{{ row.researchScore?.toFixed(1) ?? '—' }}</strong></template>
@@ -112,6 +112,27 @@ function updateQuery(patch: Record<string, string | undefined>) {
       <template #currentDrawdown="{ row }"><span class="metric-negative">{{ formatPercent(row.currentDrawdown) }}</span></template>
       <template #distance52wHigh="{ row }">{{ formatPercent(row.distance52wHigh) }}</template>
     </t-table>
+
+    <div v-if="filteredCandidates.length" class="mobile-fund-list candidate-mobile-list">
+      <router-link
+        v-for="fund in filteredCandidates"
+        :key="fund.fundCode"
+        class="mobile-fund-card"
+        :to="{ name: 'fund-detail', params: { fundCode: fund.fundCode } }"
+      >
+        <div class="mobile-fund-head">
+          <div><strong>{{ fund.name }}</strong><span>{{ fund.fundCode }} · {{ fund.category }}</span></div>
+          <t-tag :theme="stateTheme(fund.state)" variant="light">{{ stateLabel(fund.state) }}</t-tag>
+        </div>
+        <dl class="mobile-fund-metrics four-columns">
+          <div><dt>评分</dt><dd class="score-value">{{ fund.researchScore?.toFixed(1) ?? '—' }}</dd></div>
+          <div><dt>13周</dt><dd class="metric-positive">{{ formatPercent(fund.return13w) }}</dd></div>
+          <div><dt>26周</dt><dd class="metric-positive">{{ formatPercent(fund.return26w) }}</dd></div>
+          <div><dt>回撤</dt><dd class="metric-negative">{{ formatPercent(fund.currentDrawdown) }}</dd></div>
+        </dl>
+        <p>{{ fund.stateReason }}</p>
+      </router-link>
+    </div>
 
     <t-empty v-else title="没有符合筛选条件的候选" description="可以清空搜索词或切换状态后重新查看。" class="candidate-filter-empty">
       <template #action><t-button variant="outline" @click="resetFilters">重置筛选</t-button></template>

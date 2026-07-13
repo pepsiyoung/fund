@@ -29,6 +29,7 @@ const universe = ref<FundUniverseItem[]>([])
 const stateChanges = ref<FundStateChange[]>([])
 const riskAlerts = ref<FundRiskAlert[]>([])
 const loadError = ref<string | null>(null)
+const mobileMenuOpen = ref(false)
 
 const activeMenu = ref('funds')
 const pageTitle = computed(() => String(route.meta.title || '基金主升趋势研究'))
@@ -36,6 +37,7 @@ const datasetReady = computed(() => dashboard.value?.dataset.status === 'READY')
 const dataThrough = computed(() => formatDate(dashboard.value?.dataset.dataThrough))
 
 function navigateTo(name: string) {
+  mobileMenuOpen.value = false
   if (name !== route.name) void router.push({ name })
 }
 
@@ -43,6 +45,7 @@ watch(
   () => route.name,
   (routeName) => {
     if (routeName && routeName !== 'fund-detail') activeMenu.value = String(routeName)
+    mobileMenuOpen.value = false
   },
   { immediate: true },
 )
@@ -112,7 +115,11 @@ onMounted(async () => {
 
     <t-layout>
       <t-header class="app-header">
-        <div>
+        <div class="mobile-brand" aria-label="Fund Wave">
+          <div class="brand-mark">F</div>
+          <strong>Fund Wave</strong>
+        </div>
+        <div class="header-title">
           <p class="eyebrow">ABSOLUTE RETURN RESEARCH</p>
           <h1>{{ pageTitle }}</h1>
         </div>
@@ -122,6 +129,15 @@ onMounted(async () => {
             <strong>{{ dataThrough }}</strong>
           </div>
           <t-button theme="primary" :loading="refreshing" @click="refresh">刷新数据</t-button>
+          <button
+            class="mobile-menu-button"
+            type="button"
+            aria-label="打开全部菜单"
+            :aria-expanded="mobileMenuOpen"
+            @click="mobileMenuOpen = true"
+          >
+            <span></span><span></span><span></span>
+          </button>
         </div>
       </t-header>
 
@@ -149,5 +165,42 @@ onMounted(async () => {
         </template>
       </t-content>
     </t-layout>
+
+    <nav class="mobile-bottom-nav" aria-label="手机端主导航">
+      <button :class="{ active: activeMenu === 'dashboard' }" type="button" @click="navigateTo('dashboard')">
+        <span class="mobile-nav-icon">⌂</span><span>首页</span>
+      </button>
+      <button :class="{ active: activeMenu === 'candidates' }" type="button" @click="navigateTo('candidates')">
+        <span class="mobile-nav-icon">◇</span><span>候选</span>
+      </button>
+      <button :class="{ active: activeMenu === 'funds' }" type="button" @click="navigateTo('funds')">
+        <span class="mobile-nav-icon">⌁</span><span>基金</span>
+      </button>
+      <button :class="{ active: activeMenu === 'watchlist' }" type="button" @click="navigateTo('watchlist')">
+        <span class="mobile-nav-icon">☆</span><span>自选</span>
+      </button>
+    </nav>
+
+    <transition name="mobile-menu-fade">
+      <div v-if="mobileMenuOpen" class="mobile-menu-layer" @click.self="mobileMenuOpen = false">
+        <aside class="mobile-menu-panel" aria-label="全部功能导航">
+          <div class="mobile-menu-head">
+            <div class="brand">
+              <div class="brand-mark">F</div>
+              <div><strong>Fund Wave</strong><span>场外公募研究</span></div>
+            </div>
+            <button type="button" aria-label="关闭菜单" @click="mobileMenuOpen = false">×</button>
+          </div>
+          <div class="mobile-menu-list">
+            <button :class="{ active: activeMenu === 'dashboard' }" @click="navigateTo('dashboard')"><span>研究首页</span><small>研究数据总览</small></button>
+            <button :class="{ active: activeMenu === 'candidates' }" @click="navigateTo('candidates')"><span>主升候选池</span><small>筛选趋势候选</small></button>
+            <button :class="{ active: activeMenu === 'funds' }" @click="navigateTo('funds')"><span>基金研究</span><small>基金资料与趋势</small></button>
+            <button :class="{ active: activeMenu === 'episodes' }" @click="navigateTo('episodes')"><span>历史案例库</span><small>回看状态变化</small></button>
+            <button :class="{ active: activeMenu === 'backtest' }" @click="navigateTo('backtest')"><span>回测中心</span><small>验证研究规则</small></button>
+            <button :class="{ active: activeMenu === 'watchlist' }" @click="navigateTo('watchlist')"><span>自选观察</span><small>跟踪关注基金</small></button>
+          </div>
+        </aside>
+      </div>
+    </transition>
   </t-layout>
 </template>

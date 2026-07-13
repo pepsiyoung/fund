@@ -182,6 +182,7 @@ function eligibilityLabel(status: FundUniverseItem['eligibilityStatus']) {
       </template>
       <t-table
         v-if="topCandidates.length"
+        class="desktop-research-table"
         row-key="fundCode"
         :data="topCandidates"
         :columns="columns"
@@ -195,6 +196,25 @@ function eligibilityLabel(status: FundUniverseItem['eligibilityStatus']) {
         <template #currentDrawdown="{ row }"><span class="metric-negative">{{ formatPercent(row.currentDrawdown) }}</span></template>
         <template #distance52wHigh="{ row }">{{ formatPercent(row.distance52wHigh) }}</template>
       </t-table>
+      <div v-if="topCandidates.length" class="mobile-fund-list">
+        <router-link
+          v-for="fund in topCandidates"
+          :key="fund.fundCode"
+          class="mobile-fund-card"
+          :to="{ name: 'fund-detail', params: { fundCode: fund.fundCode } }"
+        >
+          <div class="mobile-fund-head">
+            <div><strong>{{ fund.name }}</strong><span>{{ fund.fundCode }} · {{ fund.category }}</span></div>
+            <t-tag :theme="stateTheme(fund.state)" variant="light">{{ stateLabel(fund.state) }}</t-tag>
+          </div>
+          <dl class="mobile-fund-metrics">
+            <div><dt>13周收益</dt><dd class="metric-positive">{{ formatPercent(fund.return13w) }}</dd></div>
+            <div><dt>26周收益</dt><dd class="metric-positive">{{ formatPercent(fund.return26w) }}</dd></div>
+            <div><dt>当前回撤</dt><dd class="metric-negative">{{ formatPercent(fund.currentDrawdown) }}</dd></div>
+          </dl>
+          <p>{{ fund.stateReason }}</p>
+        </router-link>
+      </div>
       <t-empty v-else title="暂无候选数据" description="完成基金主数据与复权净值导入后，候选会在这里生成。" class="empty-state" />
     </t-card>
   </section>
@@ -247,11 +267,30 @@ function eligibilityLabel(status: FundUniverseItem['eligibilityStatus']) {
         <t-tag theme="default" variant="light">规则 V1.0</t-tag>
       </div>
     </template>
-    <t-table row-key="fundCode" :data="universe" :columns="universeColumns" :hover="true" table-layout="auto">
+    <t-table class="desktop-research-table" row-key="fundCode" :data="universe" :columns="universeColumns" :hover="true" table-layout="auto">
       <template #fund="{ row }"><div class="fund-cell"><router-link class="fund-name-link" :to="{ name: 'fund-detail', params: { fundCode: row.fundCode } }">{{ row.name }}</router-link><span>{{ row.fundCode }} · {{ row.category }}</span></div></template>
       <template #eligibilityStatus="{ row }"><t-tag :theme="eligibilityTheme(row.eligibilityStatus)" variant="light">{{ eligibilityLabel(row.eligibilityStatus) }}</t-tag></template>
       <template #inceptionDate="{ row }">{{ formatDate(row.inceptionDate) }}</template>
       <template #latestScaleCny="{ row }">{{ formatScale(row.latestScaleCny) }}</template>
     </t-table>
+    <div class="mobile-fund-list mobile-universe-list">
+      <router-link
+        v-for="fund in universe"
+        :key="fund.fundCode"
+        class="mobile-fund-card"
+        :to="{ name: 'fund-detail', params: { fundCode: fund.fundCode } }"
+      >
+        <div class="mobile-fund-head">
+          <div><strong>{{ fund.name }}</strong><span>{{ fund.fundCode }} · {{ fund.category }}</span></div>
+          <t-tag :theme="eligibilityTheme(fund.eligibilityStatus)" variant="light">{{ eligibilityLabel(fund.eligibilityStatus) }}</t-tag>
+        </div>
+        <dl class="mobile-fund-metrics">
+          <div><dt>基金经理</dt><dd>{{ fund.fundManager || '—' }}</dd></div>
+          <div><dt>最新规模</dt><dd>{{ formatScale(fund.latestScaleCny) }}</dd></div>
+          <div><dt>申购状态</dt><dd>{{ fund.subscriptionStatus }}</dd></div>
+        </dl>
+        <p>{{ fund.eligibilityReason }}</p>
+      </router-link>
+    </div>
   </t-card>
 </template>

@@ -20,7 +20,7 @@
 html,
 body,
 #app {
-  min-width: 1180px;
+  min-width: 320px;
   min-height: 100%;
   margin: 0;
 }
@@ -185,6 +185,17 @@ select {
 
 .app-shell > .t-layout {
   min-width: 0;
+}
+
+.mobile-brand,
+.mobile-bottom-nav,
+.mobile-menu-layer,
+.mobile-fund-list {
+  display: none;
+}
+
+.mobile-menu-button {
+  display: none;
 }
 
 .candidate-card,
@@ -1082,6 +1093,691 @@ select {
   }
 
   .detail-insight-column {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  body {
+    background: #f3f6f8;
+  }
+
+  .app-aside {
+    display: none;
+  }
+
+  .app-aside + .t-layout {
+    margin-left: 0;
+  }
+
+  .app-header {
+    position: sticky;
+    z-index: 8;
+    top: 0;
+    height: 64px;
+    padding: 0 16px;
+    box-shadow: 0 4px 18px rgba(28, 47, 72, 0.05);
+  }
+
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .mobile-brand .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 16px;
+  }
+
+  .mobile-brand strong {
+    color: #1c293b;
+    font-size: 14px;
+  }
+
+  .header-title {
+    position: absolute;
+    left: 50%;
+    max-width: 42vw;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+
+  .header-title .eyebrow,
+  .data-date {
+    display: none;
+  }
+
+  .app-header h1 {
+    overflow: hidden;
+    margin: 0;
+    font-size: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+
+  .header-actions > .t-button {
+    display: none;
+  }
+
+  .mobile-menu-button {
+    display: flex;
+    width: 42px;
+    height: 42px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: #eef3f8;
+  }
+
+  .mobile-menu-button span {
+    width: 18px;
+    height: 2px;
+    border-radius: 2px;
+    background: #405169;
+  }
+
+  .app-content {
+    padding: 16px 14px 92px;
+  }
+
+  .dataset-alert {
+    margin-bottom: 14px;
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    z-index: 12;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    height: calc(66px + env(safe-area-inset-bottom));
+    grid-template-columns: repeat(4, 1fr);
+    padding: 5px 8px env(safe-area-inset-bottom);
+    border-top: 1px solid #e4e9ef;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 -8px 24px rgba(23, 42, 66, 0.07);
+    backdrop-filter: blur(16px);
+  }
+
+  .mobile-bottom-nav button {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 2px;
+    padding: 3px;
+    border: 0;
+    border-radius: 10px;
+    color: #7d8998;
+    background: transparent;
+    font-size: 11px;
+  }
+
+  .mobile-bottom-nav button.active {
+    color: #246bfd;
+    background: #f2f6ff;
+    font-weight: 650;
+  }
+
+  .mobile-nav-icon {
+    height: 23px;
+    font-size: 22px;
+    line-height: 23px;
+  }
+
+  .mobile-menu-layer {
+    position: fixed;
+    z-index: 30;
+    inset: 0;
+    display: flex;
+    justify-content: flex-end;
+    background: rgba(9, 20, 36, 0.48);
+    backdrop-filter: blur(3px);
+  }
+
+  .mobile-menu-panel {
+    width: min(84vw, 340px);
+    min-height: 100%;
+    padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
+    background: #fff;
+    box-shadow: -18px 0 50px rgba(15, 31, 53, 0.18);
+  }
+
+  .mobile-menu-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #edf1f5;
+  }
+
+  .mobile-menu-head .brand {
+    padding: 0;
+  }
+
+  .mobile-menu-head .brand strong,
+  .mobile-menu-head .brand span {
+    display: block;
+  }
+
+  .mobile-menu-head .brand span {
+    margin-top: 2px;
+    color: #8b98a8;
+    font-size: 11px;
+  }
+
+  .mobile-menu-head > button {
+    width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 12px;
+    color: #657489;
+    background: #f2f5f8;
+    font-size: 25px;
+  }
+
+  .mobile-menu-list {
+    display: grid;
+    gap: 7px;
+    margin-top: 16px;
+  }
+
+  .mobile-menu-list button {
+    display: flex;
+    min-height: 62px;
+    align-items: flex-start;
+    justify-content: center;
+    flex-direction: column;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 12px;
+    color: #26354a;
+    text-align: left;
+    background: transparent;
+  }
+
+  .mobile-menu-list button.active {
+    color: #1f5fbd;
+    background: #eef4ff;
+  }
+
+  .mobile-menu-list button span {
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  .mobile-menu-list button small {
+    margin-top: 4px;
+    color: #8a97a7;
+    font-size: 11px;
+  }
+
+  .mobile-menu-fade-enter-active,
+  .mobile-menu-fade-leave-active {
+    transition: opacity 0.2s ease;
+  }
+
+  .mobile-menu-fade-enter-from,
+  .mobile-menu-fade-leave-to {
+    opacity: 0;
+  }
+
+  .hero-panel {
+    min-height: 0;
+    gap: 22px;
+    padding: 25px 22px;
+    border-radius: 17px;
+  }
+
+  .hero-copy h2 {
+    font-size: 27px;
+  }
+
+  .hero-copy p {
+    margin-top: 13px;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  .hero-rule-grid {
+    gap: 7px;
+  }
+
+  .hero-rule-grid > div {
+    padding: 13px 9px;
+    border-radius: 11px;
+  }
+
+  .hero-rule-grid strong {
+    font-size: 12px;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+  }
+
+  .summary-card .t-card__body {
+    padding: 15px 14px;
+  }
+
+  .summary-value strong {
+    font-size: 25px;
+  }
+
+  .research-meta-bar {
+    overflow: hidden;
+    gap: 9px;
+    padding: 12px;
+  }
+
+  .state-legend-inline {
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .state-legend-inline::-webkit-scrollbar {
+    display: none;
+  }
+
+  .state-legend-inline > * {
+    flex: 0 0 auto;
+  }
+
+  .dataset-inline {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .data-version-inline {
+    max-width: 135px;
+  }
+
+  .section-heading {
+    gap: 10px;
+  }
+
+  .section-heading h3 {
+    font-size: 16px;
+  }
+
+  .candidate-heading-actions .t-button {
+    padding-right: 0;
+    padding-left: 4px;
+  }
+
+  .candidate-card .t-card__header,
+  .universe-card .t-card__header,
+  .change-card .t-card__header,
+  .detail-panel .t-card__header,
+  .detail-insight-card .t-card__header {
+    padding: 16px 15px 12px;
+  }
+
+  .candidate-card .t-card__body,
+  .universe-card .t-card__body,
+  .candidate-workbench .t-card__body {
+    padding: 2px 12px 12px;
+  }
+
+  .desktop-research-table {
+    display: none;
+  }
+
+  .mobile-fund-list {
+    display: grid;
+    gap: 10px;
+  }
+
+  .mobile-fund-card {
+    display: block;
+    padding: 14px;
+    border: 1px solid #e7ecf1;
+    border-radius: 13px;
+    color: inherit;
+    text-decoration: none;
+    background: #fff;
+  }
+
+  .mobile-fund-card:active {
+    background: #f6f9fc;
+  }
+
+  .mobile-fund-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .mobile-fund-head strong,
+  .mobile-fund-head span {
+    display: block;
+  }
+
+  .mobile-fund-head strong {
+    color: #1d2b3f;
+    font-size: 14px;
+  }
+
+  .mobile-fund-head div > span {
+    margin-top: 4px;
+    color: #8996a6;
+    font-size: 11px;
+  }
+
+  .mobile-fund-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    margin: 13px 0 0;
+  }
+
+  .mobile-fund-metrics.four-columns {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .mobile-fund-metrics > div {
+    min-width: 0;
+    padding: 8px 5px;
+    border-radius: 8px;
+    text-align: center;
+    background: #f5f7fa;
+  }
+
+  .mobile-fund-metrics dt,
+  .mobile-fund-metrics dd {
+    overflow: hidden;
+    margin: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-fund-metrics dt {
+    color: #8a97a7;
+    font-size: 9px;
+  }
+
+  .mobile-fund-metrics dd {
+    margin-top: 4px;
+    color: #304055;
+    font-size: 11px;
+    font-weight: 650;
+  }
+
+  .mobile-fund-card > p {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 11px 0 0;
+    color: #748297;
+    font-size: 11px;
+    line-height: 1.55;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .change-grid {
+    gap: 14px;
+    margin: 14px 0;
+  }
+
+  .change-card .t-card__body {
+    padding: 0 15px 10px;
+  }
+
+  .change-item,
+  .risk-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .change-reason,
+  .risk-item .change-reason,
+  .risk-metrics {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  .universe-card {
+    margin-top: 14px;
+  }
+
+  .page-intro {
+    min-height: 0;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px 21px;
+    border-radius: 17px;
+  }
+
+  .page-intro h2 {
+    font-size: 25px;
+  }
+
+  .page-intro p {
+    line-height: 1.6;
+  }
+
+  .candidate-intro-stats {
+    min-width: 0;
+    gap: 7px;
+  }
+
+  .candidate-intro-stats > div {
+    padding: 12px 10px;
+  }
+
+  .candidate-intro-stats strong {
+    font-size: 18px;
+  }
+
+  .candidate-workbench {
+    margin-top: 14px;
+  }
+
+  .candidate-toolbar,
+  .candidate-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .candidate-toolbar {
+    gap: 12px;
+    padding-top: 12px;
+  }
+
+  .candidate-filters {
+    gap: 10px;
+  }
+
+  .candidate-search {
+    width: 100%;
+  }
+
+  .candidate-filters .t-radio-group {
+    display: flex;
+    overflow-x: auto;
+    width: 100%;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .candidate-filters .t-radio-button {
+    flex: 0 0 auto;
+  }
+
+  .candidate-result-count {
+    justify-content: flex-end;
+  }
+
+  .candidate-mobile-list {
+    padding-top: 2px;
+  }
+
+  .fund-detail-page {
+    max-width: none;
+  }
+
+  .detail-back {
+    min-height: 38px;
+    margin-bottom: 8px;
+  }
+
+  .fund-detail-hero {
+    min-height: 0;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px 21px;
+    border-radius: 17px;
+  }
+
+  .detail-title-row {
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .detail-title-row h2 {
+    font-size: 24px;
+    line-height: 1.25;
+  }
+
+  .detail-meta-line {
+    row-gap: 7px;
+    margin-top: 13px;
+    line-height: 1.45;
+  }
+
+  .detail-actions {
+    display: none;
+  }
+
+  .detail-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin: 14px 0;
+  }
+
+  .detail-metric-card .t-card__body {
+    padding: 15px 14px;
+  }
+
+  .detail-metric-card strong {
+    font-size: 21px;
+  }
+
+  .detail-main-grid,
+  .detail-lower-grid {
+    gap: 14px;
+  }
+
+  .detail-chart-card .t-card__body {
+    padding: 16px 10px 12px;
+  }
+
+  .chart-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 4px;
+  }
+
+  .trend-chart {
+    height: 330px;
+  }
+
+  .chart-subheading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+    padding: 18px 4px 0;
+  }
+
+  .drawdown-chart {
+    height: 220px;
+  }
+
+  .detail-insight-column {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .detail-lower-grid {
+    margin-top: 14px;
+  }
+
+  .timeline-row {
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .timeline-row p {
+    grid-column: 1 / -1;
+    overflow: visible;
+    line-height: 1.5;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .detail-disclaimer,
+  .candidate-note {
+    margin-top: 14px;
+  }
+
+  .planned-page {
+    min-height: calc(100vh - 190px);
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 390px) {
+  .mobile-brand strong {
+    display: none;
+  }
+
+  .header-title {
+    max-width: 58vw;
+  }
+
+  .hero-rule-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-rule-grid > div {
+    display: grid;
+    grid-template-columns: 32px 1fr auto;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hero-rule-grid strong {
+    margin: 0;
+  }
+
+  .summary-card p {
+    min-height: 30px;
+  }
+
+  .mobile-fund-metrics.four-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
