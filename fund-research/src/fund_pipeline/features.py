@@ -13,15 +13,26 @@ def calculate_daily_risk_features(nav: pd.DataFrame, data_version: str) -> pd.Da
     if nav.empty:
         return pd.DataFrame()
 
-    frame = nav[["nav_date", "adjusted_nav"]].copy()
+    columns = ["nav_date", "adjusted_nav"]
+    if "historical_high" in nav.columns:
+        columns.append("historical_high")
+    frame = nav[columns].copy()
     frame["nav_date"] = pd.to_datetime(frame["nav_date"])
     frame["adjusted_nav"] = pd.to_numeric(frame["adjusted_nav"], errors="coerce")
     frame = frame.dropna().drop_duplicates("nav_date", keep="last").sort_values("nav_date")
     frame["return_1d"] = frame["adjusted_nav"].pct_change(fill_method=None)
     frame["return_5d"] = frame["adjusted_nav"].pct_change(5, fill_method=None)
-    frame["current_drawdown"] = (
-        frame["adjusted_nav"] / frame["adjusted_nav"].cummax() - 1.0
-    )
+    if "historical_high" in frame.columns:
+        frame["historical_high"] = pd.to_numeric(
+            frame["historical_high"], errors="coerce"
+        )
+        frame["current_drawdown"] = (
+            frame["adjusted_nav"] / frame["historical_high"] - 1.0
+        )
+    else:
+        frame["current_drawdown"] = (
+            frame["adjusted_nav"] / frame["adjusted_nav"].cummax() - 1.0
+        )
     frame["volatility_20d"] = frame["return_1d"].rolling(20).std() * (252**0.5)
 
     alerts = frame.apply(_daily_alert, axis=1, result_type="expand")

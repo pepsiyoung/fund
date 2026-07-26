@@ -4,8 +4,12 @@ Version: 0.1.0
 Summary: 场外公募基金主升趋势数据与研究管道
 Requires-Python: >=3.11
 Requires-Dist: akshare>=1.17.0
+Requires-Dist: joblib>=1.4.0
+Requires-Dist: lightgbm>=4.6.0
+Requires-Dist: numpy>=2.0.0
 Requires-Dist: pandas>=2.2.0
 Requires-Dist: psycopg[binary]>=3.2.0
+Requires-Dist: scikit-learn>=1.6.0
 Requires-Dist: sqlalchemy>=2.0.0
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0.0; extra == "dev"

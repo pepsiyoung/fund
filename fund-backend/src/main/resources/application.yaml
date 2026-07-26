@@ -20,5 +20,6 @@ server:
   port: ${SERVER_PORT:8080}
 
 app:
+  sample-sync-schedule: ${APP_SAMPLE_SYNC_SCHEDULE:每日 03:00}
   cors:
     allowed-origin: ${APP_CORS_ALLOWED_ORIGIN:http://localhost:5173}

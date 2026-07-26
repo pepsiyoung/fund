@@ -32,6 +32,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: '历史案例库' },
   },
   {
+    path: '/models',
+    name: 'models',
+    component: () => import('@/views/ModelCenterView.vue'),
+    meta: { title: '模型中心' },
+  },
+  {
     path: '/backtest',
     name: 'backtest',
     component: () => import('@/views/PlannedView.vue'),

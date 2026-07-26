@@ -41,3 +41,19 @@ def test_daily_risk_features_marks_large_one_day_loss_high() -> None:
 
     assert result.iloc[-1]["alert_level"] == "HIGH"
     assert result.iloc[-1]["return_1d"] < -0.03
+
+
+def test_daily_risk_uses_database_all_history_high() -> None:
+    dates = pd.bdate_range("2025-01-01", periods=21)
+    nav = pd.DataFrame(
+        {
+            "nav_date": dates,
+            "adjusted_nav": [0.90 + index * 0.001 for index in range(21)],
+            "historical_high": 1.10,
+        }
+    )
+
+    result = calculate_daily_risk_features(nav, "test-version")
+
+    assert result.iloc[-1]["current_drawdown"] < -0.15
+    assert result.iloc[-1]["alert_level"] == "HIGH"

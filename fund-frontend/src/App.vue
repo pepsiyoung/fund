@@ -102,12 +102,13 @@ onMounted(async () => {
         <t-menu-item value="funds" @click="navigateTo('funds')">基金研究</t-menu-item>
         <t-menu-item value="episodes" @click="navigateTo('episodes')">历史案例库</t-menu-item>
         <t-menu-item value="backtest" @click="navigateTo('backtest')">回测中心</t-menu-item>
+        <t-menu-item value="models" @click="navigateTo('models')">模型中心</t-menu-item>
         <t-menu-item value="watchlist" @click="navigateTo('watchlist')">自选观察</t-menu-item>
       </t-menu>
 
       <div class="aside-status">
         <span class="eyebrow">研究规则</span>
-        <strong>V0 · 周频状态机</strong>
+        <strong>规则基线 + 概率模型</strong>
         <p>M1 20% · M2 35% · M3 50%</p>
         <t-tag theme="warning" variant="light-outline" size="small">内部研究</t-tag>
       </div>
@@ -197,6 +198,7 @@ onMounted(async () => {
             <button :class="{ active: activeMenu === 'funds' }" @click="navigateTo('funds')"><span>基金研究</span><small>基金资料与趋势</small></button>
             <button :class="{ active: activeMenu === 'episodes' }" @click="navigateTo('episodes')"><span>历史案例库</span><small>回看状态变化</small></button>
             <button :class="{ active: activeMenu === 'backtest' }" @click="navigateTo('backtest')"><span>回测中心</span><small>验证研究规则</small></button>
+            <button :class="{ active: activeMenu === 'models' }" @click="navigateTo('models')"><span>模型中心</span><small>训练与评估概率模型</small></button>
             <button :class="{ active: activeMenu === 'watchlist' }" @click="navigateTo('watchlist')"><span>自选观察</span><small>跟踪关注基金</small></button>
           </div>
         </aside>

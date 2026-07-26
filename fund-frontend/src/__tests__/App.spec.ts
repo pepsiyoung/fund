@@ -79,6 +79,15 @@ describe('App', () => {
       distance52wHigh: -0.01,
       researchScore: 99.4,
       ruleVersion: 'weekly-state-v0.1',
+      safeM1Probability: 0.72,
+      drawdown12Probability: 0.18,
+      m2Probability: 0.31,
+      m3Probability: 0.12,
+      modelState: 'CONFIRMED',
+      modelStateReason: '安全M1概率超过确认阈值且回撤风险受控',
+      decisionSource: 'RULE',
+      modelVersion: 'probabilistic-trend-v1.0-test',
+      topDrivers: [{ feature: 'return_13w', contribution: 0.4 }],
     }
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
@@ -109,6 +118,7 @@ describe('App', () => {
     expect(router.currentRoute.value.path).toBe('/candidates')
     expect(wrapper.text()).toContain('WEEKLY CANDIDATE WORKBENCH')
     expect(wrapper.text()).toContain('申万菱信智能驱动股票')
+    expect(wrapper.text()).toContain('安全M1概率')
     expect(wrapper.text()).toContain('筛选结果')
   })
 

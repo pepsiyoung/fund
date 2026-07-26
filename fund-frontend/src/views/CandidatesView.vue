@@ -52,6 +52,9 @@ const columns: PrimaryTableCol<FundCandidate>[] = [
   { colKey: 'fund', title: '基金', minWidth: 210, fixed: 'left' },
   { colKey: 'state', title: '当前状态', width: 100, align: 'center' },
   { colKey: 'researchScore', title: '研究评分', width: 100, align: 'right' },
+  { colKey: 'safeM1Probability', title: '安全M1概率', width: 120, align: 'right' },
+  { colKey: 'drawdown12Probability', title: '12%回撤概率', width: 125, align: 'right' },
+  { colKey: 'modelState', title: '模型状态', width: 110, align: 'center' },
   { colKey: 'return4w', title: '4周收益', width: 105, align: 'right' },
   { colKey: 'return13w', title: '13周收益', width: 105, align: 'right' },
   { colKey: 'return26w', title: '26周收益', width: 105, align: 'right' },
@@ -83,7 +86,7 @@ function updateQuery(patch: Record<string, string | undefined>) {
     <div class="candidate-intro-stats">
       <div><span>活跃候选</span><strong>{{ candidates.length }}</strong></div>
       <div><span>确认 / 持有</span><strong>{{ (dashboard?.stateCounts.CONFIRMED ?? 0) + (dashboard?.stateCounts.HOLDING ?? 0) }}</strong></div>
-      <div><span>规则版本</span><strong>V0.1</strong></div>
+      <div><span>决策模式</span><strong>{{ candidates.some((fund) => fund.decisionSource === 'MODEL') ? 'MODEL' : 'RULE + SHADOW' }}</strong></div>
     </div>
   </section>
 
@@ -105,6 +108,14 @@ function updateQuery(patch: Record<string, string | undefined>) {
       <template #fund="{ row }"><div class="fund-cell"><router-link class="fund-name-link" :to="{ name: 'fund-detail', params: { fundCode: row.fundCode } }">{{ row.name }}</router-link><span>{{ row.fundCode }} · {{ row.category }}</span></div></template>
       <template #state="{ row }"><t-tag :theme="stateTheme(row.state)" variant="light">{{ stateLabel(row.state) }}</t-tag></template>
       <template #researchScore="{ row }"><strong class="score-value">{{ row.researchScore?.toFixed(1) ?? '—' }}</strong></template>
+      <template #safeM1Probability="{ row }"><strong class="score-value">{{ formatPercent(row.safeM1Probability) }}</strong></template>
+      <template #drawdown12Probability="{ row }"><span class="metric-negative">{{ formatPercent(row.drawdown12Probability) }}</span></template>
+      <template #modelState="{ row }">
+        <t-tooltip v-if="row.modelState" :content="row.modelStateReason || ''">
+          <t-tag :theme="stateTheme(row.modelState)" variant="outline">{{ stateLabel(row.modelState) }}</t-tag>
+        </t-tooltip>
+        <span v-else>—</span>
+      </template>
       <template #return4w="{ row }">{{ formatPercent(row.return4w) }}</template>
       <template #return13w="{ row }"><span class="metric-positive">{{ formatPercent(row.return13w) }}</span></template>
       <template #return26w="{ row }"><span class="metric-positive">{{ formatPercent(row.return26w) }}</span></template>
@@ -126,9 +137,9 @@ function updateQuery(patch: Record<string, string | undefined>) {
         </div>
         <dl class="mobile-fund-metrics four-columns">
           <div><dt>评分</dt><dd class="score-value">{{ fund.researchScore?.toFixed(1) ?? '—' }}</dd></div>
-          <div><dt>13周</dt><dd class="metric-positive">{{ formatPercent(fund.return13w) }}</dd></div>
-          <div><dt>26周</dt><dd class="metric-positive">{{ formatPercent(fund.return26w) }}</dd></div>
-          <div><dt>回撤</dt><dd class="metric-negative">{{ formatPercent(fund.currentDrawdown) }}</dd></div>
+          <div><dt>安全M1</dt><dd class="score-value">{{ formatPercent(fund.safeM1Probability) }}</dd></div>
+          <div><dt>模型状态</dt><dd>{{ fund.modelState ? stateLabel(fund.modelState) : '—' }}</dd></div>
+          <div><dt>风险概率</dt><dd class="metric-negative">{{ formatPercent(fund.drawdown12Probability) }}</dd></div>
         </dl>
         <p>{{ fund.stateReason }}</p>
       </router-link>

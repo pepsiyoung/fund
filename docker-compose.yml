@@ -15,6 +15,10 @@ x-fund-research: &fund-research
     PIPELINE_WEEKLY_AT: "07:00"
     PIPELINE_FUND_LIMIT: "0"
     PIPELINE_REQUEST_INTERVAL: "0.35"
+    SAMPLE_SYNC_DAILY_AT: "03:00"
+    MODEL_ARTIFACT_DIR: /models
+  volumes:
+    - model_artifacts:/models
   depends_on:
     postgres:
       condition: service_healthy
@@ -67,6 +71,7 @@ services:
       DB_USERNAME: example_user
       DB_PASSWORD: example_password
       APP_CORS_ALLOWED_ORIGIN: http://localhost:5173
+      APP_SAMPLE_SYNC_SCHEDULE: 每日 03:00
     ports:
       - "8080:8080"
     depends_on:
@@ -78,6 +83,11 @@ services:
 
   fund-scheduler:
     <<: *fund-research
+    restart: unless-stopped
+
+  fund-data-worker:
+    <<: *fund-research
+    command: ["python", "-m", "fund_pipeline.data_worker"]
     restart: unless-stopped
 
   # One-shot Python jobs. Run explicitly with:
@@ -98,3 +108,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  model_artifacts:

@@ -9,10 +9,12 @@ import cn.pepsiyoung.fund.research.api.FundStateChangeResponse;
 import cn.pepsiyoung.fund.research.api.FundRiskAlertResponse;
 import cn.pepsiyoung.fund.research.api.FundUniverseResponse;
 import cn.pepsiyoung.fund.research.domain.FundEntity;
+import cn.pepsiyoung.fund.research.domain.FundModelPrediction;
 import cn.pepsiyoung.fund.research.domain.FundWeeklySnapshot;
 import cn.pepsiyoung.fund.research.domain.ResearchDatasetStatus;
 import cn.pepsiyoung.fund.research.domain.TrendState;
 import cn.pepsiyoung.fund.research.repository.FundEntityRepository;
+import cn.pepsiyoung.fund.research.repository.FundModelPredictionRepository;
 import cn.pepsiyoung.fund.research.repository.FundDailyRiskSnapshotRepository;
 import cn.pepsiyoung.fund.research.repository.FundStateTransitionRepository;
 import cn.pepsiyoung.fund.research.repository.FundWeeklySnapshotRepository;
@@ -41,19 +43,22 @@ public class ResearchQueryService {
   private final ResearchDatasetStatusRepository datasetStatusRepository;
   private final FundStateTransitionRepository stateTransitionRepository;
   private final FundDailyRiskSnapshotRepository dailyRiskSnapshotRepository;
+  private final FundModelPredictionRepository modelPredictionRepository;
 
   public ResearchQueryService(
       FundEntityRepository fundEntityRepository,
       FundWeeklySnapshotRepository snapshotRepository,
       ResearchDatasetStatusRepository datasetStatusRepository,
       FundStateTransitionRepository stateTransitionRepository,
-      FundDailyRiskSnapshotRepository dailyRiskSnapshotRepository
+      FundDailyRiskSnapshotRepository dailyRiskSnapshotRepository,
+      FundModelPredictionRepository modelPredictionRepository
   ) {
     this.fundEntityRepository = fundEntityRepository;
     this.snapshotRepository = snapshotRepository;
     this.datasetStatusRepository = datasetStatusRepository;
     this.stateTransitionRepository = stateTransitionRepository;
     this.dailyRiskSnapshotRepository = dailyRiskSnapshotRepository;
+    this.modelPredictionRepository = modelPredictionRepository;
   }
 
   public DashboardSummaryResponse getDashboardSummary() {
@@ -191,14 +196,20 @@ public class ResearchQueryService {
 
   private FundCandidateResponse toCandidateResponse(FundWeeklySnapshot snapshot) {
     FundEntity fund = snapshot.getFund();
+    FundModelPrediction prediction = modelPredictionRepository
+        .findFirstByFundIdAndPredictionDateOrderByGeneratedAtDesc(
+            fund.getId(), snapshot.getWeekDate()
+        )
+        .orElse(null);
+    boolean modelDecision = prediction != null && "MODEL".equals(prediction.getDecisionSource());
     return new FundCandidateResponse(
         fund.getFundCode(),
         fund.getName(),
         fund.getCategory(),
         fund.getFundManager(),
         snapshot.getWeekDate(),
-        snapshot.getTrendState(),
-        snapshot.getStateReason(),
+        modelDecision ? prediction.getModelState() : snapshot.getTrendState(),
+        modelDecision ? prediction.getModelStateReason() : snapshot.getStateReason(),
         snapshot.getAdjustedNav(),
         snapshot.getReturn4w(),
         snapshot.getReturn13w(),
@@ -206,8 +217,19 @@ public class ResearchQueryService {
         snapshot.getReturn52w(),
         snapshot.getCurrentDrawdown(),
         snapshot.getDistance52wHigh(),
-        snapshot.getResearchScore(),
-        snapshot.getRuleVersion()
+        modelDecision
+            ? prediction.getSafeM1Probability().movePointRight(2)
+            : snapshot.getResearchScore(),
+        snapshot.getRuleVersion(),
+        prediction == null ? null : prediction.getSafeM1Probability(),
+        prediction == null ? null : prediction.getDrawdown12Probability(),
+        prediction == null ? null : prediction.getM2Probability(),
+        prediction == null ? null : prediction.getM3Probability(),
+        prediction == null ? null : prediction.getModelState(),
+        prediction == null ? null : prediction.getModelStateReason(),
+        prediction == null ? "RULE" : prediction.getDecisionSource(),
+        prediction == null ? null : prediction.getModelVersion(),
+        prediction == null ? List.of() : prediction.getTopDrivers()
     );
   }
 

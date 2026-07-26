@@ -3,9 +3,12 @@ pyproject.toml
 src/fund_pipeline/__init__.py
 src/fund_pipeline/cli.py
 src/fund_pipeline/config.py
+src/fund_pipeline/eligibility.py
 src/fund_pipeline/features.py
+src/fund_pipeline/modeling.py
 src/fund_pipeline/normalize.py
 src/fund_pipeline/repository.py
+src/fund_pipeline/scheduler.py
 src/fund_pipeline/service.py
 src/fund_pipeline/providers/__init__.py
 src/fund_pipeline/providers/akshare_provider.py
@@ -16,5 +19,8 @@ src/fund_research.egg-info/dependency_links.txt
 src/fund_research.egg-info/entry_points.txt
 src/fund_research.egg-info/requires.txt
 src/fund_research.egg-info/top_level.txt
+tests/test_eligibility.py
 tests/test_features.py
+tests/test_modeling.py
 tests/test_normalize.py
+tests/test_service.py

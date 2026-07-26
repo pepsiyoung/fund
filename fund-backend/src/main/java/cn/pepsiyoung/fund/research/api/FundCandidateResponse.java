@@ -4,6 +4,8 @@ import cn.pepsiyoung.fund.research.domain.FundCategory;
 import cn.pepsiyoung.fund.research.domain.TrendState;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 
 public record FundCandidateResponse(
     String fundCode,
@@ -21,6 +23,15 @@ public record FundCandidateResponse(
     BigDecimal currentDrawdown,
     BigDecimal distance52wHigh,
     BigDecimal researchScore,
-    String ruleVersion
+    String ruleVersion,
+    BigDecimal safeM1Probability,
+    BigDecimal drawdown12Probability,
+    BigDecimal m2Probability,
+    BigDecimal m3Probability,
+    TrendState modelState,
+    String modelStateReason,
+    String decisionSource,
+    String modelVersion,
+    List<Map<String, Object>> topDrivers
 ) {
 }

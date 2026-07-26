@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 from datetime import date
+import os
 
 from fund_pipeline.config import Settings
 from fund_pipeline.providers import AkShareFundProvider
@@ -37,6 +38,29 @@ def build_parser() -> argparse.ArgumentParser:
     daily_risk = subparsers.add_parser("build-daily-risk", help="生成日频风险快照")
     daily_risk.add_argument("--limit", type=int)
 
+    model_dataset = subparsers.add_parser(
+        "build-model-dataset", help="生成点时模型特征与成熟标签"
+    )
+    model_dataset.add_argument("--limit", type=int)
+
+    train_model = subparsers.add_parser(
+        "train-model", help="训练并注册影子概率模型，不自动晋级"
+    )
+    train_model.add_argument(
+        "--artifact-dir", default=os.getenv("MODEL_ARTIFACT_DIR", "model-artifacts")
+    )
+    train_model.add_argument("--minimum-positive-samples", type=int, default=200)
+
+    model_predictions = subparsers.add_parser(
+        "build-model-predictions", help="使用已注册模型生成影子预测"
+    )
+    model_predictions.add_argument("--limit", type=int)
+
+    approve_model = subparsers.add_parser(
+        "approve-model", help="人工晋级已通过全部留出集门槛的模型"
+    )
+    approve_model.add_argument("model_version")
+
     daily = subparsers.add_parser("run-daily", help="执行每日净值、元数据、准入与风险任务")
     daily.add_argument("--limit", type=int)
 
@@ -69,6 +93,16 @@ def main() -> None:
         result = pipeline.build_weekly(args.limit, args.date)
     elif args.command == "build-daily-risk":
         result = pipeline.build_daily_risk(args.limit)
+    elif args.command == "build-model-dataset":
+        result = pipeline.build_model_dataset(args.limit)
+    elif args.command == "train-model":
+        result = pipeline.train_probability_model(
+            args.artifact_dir, args.minimum_positive_samples
+        )
+    elif args.command == "build-model-predictions":
+        result = pipeline.build_model_predictions(args.limit)
+    elif args.command == "approve-model":
+        result = pipeline.approve_probability_model(args.model_version)
     elif args.command == "run-daily":
         result = {
             "metadata": pipeline.sync_metadata(args.limit),
@@ -87,6 +121,8 @@ def main() -> None:
         result["universe"] = pipeline.evaluate_universe(args.date)
         result["daily_risk"] = pipeline.build_daily_risk(args.limit)
         result["weekly"] = pipeline.build_weekly(args.limit, args.date)
+        result["model_dataset"] = pipeline.build_model_dataset(args.limit)
+        result["model_predictions"] = pipeline.build_model_predictions(args.limit)
     else:
         result = {
             "master": pipeline.sync_master(
@@ -97,6 +133,8 @@ def main() -> None:
         }
         result["universe"] = pipeline.evaluate_universe()
         result["weekly"] = pipeline.build_weekly(args.nav_limit)
+        result["model_dataset"] = pipeline.build_model_dataset(args.nav_limit)
+        result["model_predictions"] = pipeline.build_model_predictions(args.nav_limit)
 
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
 

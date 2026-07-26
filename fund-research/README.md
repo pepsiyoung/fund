@@ -46,13 +46,15 @@ fund-pipeline run --master-limit 20 --nav-limit 5
 
 ## 日常与周频任务
 
-每日任务同步净值和元数据、保存当日准入结论，并生成日频风险快照：
+每日 03:00 的可追踪采集任务负责同步基金名录、净值和元数据；06:30 的每日任务只消费
+数据库中的完整数据，保存当日准入结论并生成日频风险快照：
 
 ```bash
 fund-pipeline run-daily
 ```
 
-正式周频任务刷新基金主数据，并且只使用已经结束的自然周生成状态、候选池和状态变化：
+周六 07:00 的正式周频任务不再重复请求外部数据，只使用已经结束的自然周生成状态、
+候选池、状态变化、模型样本和影子预测：
 
 ```bash
 fund-pipeline run-weekly
@@ -66,8 +68,15 @@ fund-pipeline run-weekly
 - `PIPELINE_WEEKLY_AT`
 - `PIPELINE_FUND_LIMIT`：`0` 表示全部基金
 - `PIPELINE_REQUEST_INTERVAL`
+- `SAMPLE_SYNC_DAILY_AT`：默认每天 `03:00` 创建一次可追踪的增量采集任务。
+
+`fund-data-worker` 独立领取历史样本采集任务，因此长时间全量回填不会阻塞每日和周频调度。
+采集按基金保存断点，支持从模型中心暂停和继续；同一基金同一净值日期依赖数据库唯一键去重，
+相同记录计入“重复跳过”，净值发生变化才更新并写入修订审计。
 
 调度任务是幂等的；同一天重复执行会更新当天快照，不会制造重复记录。
+如果 03:00 的采集任务仍在运行、等待暂停或已经暂停，06:30/07:00 下游任务不会读取
+部分更新的数据，而会每 30 秒检查一次，并在采集结束后自动补跑。
 
 无需在宿主机安装 Python，也可以通过 Compose 手动执行一次任务：
 
@@ -89,6 +98,27 @@ docker compose run --rm fund-weekly
 - 日频风险写入 `fund_daily_risk_snapshot`，正式候选写入 `research_candidate_snapshot`。
 - 周频状态变化写入 `fund_state_transition`，用于首页变化时间线和后续回测。
 - 周中运行 `build-weekly` 不会把尚未结束的本周发布为正式状态。
+- 点时模型特征与成熟标签写入 `fund_model_feature_snapshot` 和 `fund_wave_label`。
+- 概率模型必须通过 `train-model` 人工训练并注册为 `SHADOW`；周任务只生成影子预测，绝不自动晋级。
+- 前端“模型中心”展示点时样本、训练历史和留出集指标；点击“开始训练”会写入
+  `model_training_run` 异步队列，由 `fund-scheduler` 领取，不会阻塞浏览器请求。
+
+```bash
+# 构建无未来数据泄漏的特征与 M1/M2/M3 标签
+fund-pipeline build-model-dataset
+
+# 至少有 200 个成熟 safe_m1 正样本后训练影子模型
+fund-pipeline train-model --artifact-dir ./model-artifacts
+
+# 生成影子预测；未批准模型的 decisionSource 始终为 RULE
+fund-pipeline build-model-predictions
+
+# 只有 promotion_eligible=true 的模型才允许人工晋级
+fund-pipeline approve-model probabilistic-trend-v1.0-YYYYMMDDTHHMMSSZ
+```
+
+Docker 镜像已安装 LightGBM 所需的 OpenMP 运行库；macOS 本地训练需先确保 `libomp`
+可用，例如通过 Homebrew 安装。
 
 ## 当前数据来源
 
